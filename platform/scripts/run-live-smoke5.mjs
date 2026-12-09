@@ -2,10 +2,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createServer } from "../server/index.mjs";
-import { loadConfig, getPlan, listRunsByPlan, listTasks } from "../server/store.mjs";
+import { loadConfig, getPlan } from "../server/store.mjs";
 import { createPlan, startPlanExecution } from "../server/runner.mjs";
-import { buildPlanReport } from "../server/report.mjs";
-import { renderStandaloneReportHtml } from "../server/report-html.mjs";
+import { persistPlanReportFiles } from "../server/report-service.mjs";
 import { runClaudeCode } from "../server/adapters/claude-code.mjs";
 import { runDsh } from "../server/adapters/dsh.mjs";
 
@@ -153,23 +152,17 @@ async function main() {
     }
   }
 
-  const finalPlan = getPlan(plan.id);
-  const runs = listRunsByPlan(plan.id);
-  const tasks = listTasks();
-  const report = buildPlanReport({ plan: finalPlan, runs, tasks });
-  const html = renderStandaloneReportHtml(report);
-  const reportDir = path.resolve(import.meta.dirname, "..", "data", "reports");
-  fs.mkdirSync(reportDir, { recursive: true });
-  const reportFile = path.join(reportDir, `${plan.id}.html`);
-  fs.writeFileSync(reportFile, html, "utf-8");
+  const saved = persistPlanReportFiles(plan.id);
+  const report = saved?.report;
 
   log("\n=== Live Smoke-5 · 2×2 实测汇总 ===");
-  for (const cell of report.combos || []) {
+  for (const cell of report?.combos || []) {
     log(
       `  ${cell.label}: pass=${cell.passed_runs}/${cell.completed_runs} (${Math.round((cell.pass_rate || 0) * 100)}%) | avgScore=${cell.avg_score} | wall=${cell.total_wall_time_sec}s | totalCost=$${cell.total_cost_usd}`
     );
   }
-  log(`\n独立 HTML 报告已保存：${reportFile}`);
+  log(`\n独立 HTML 报告已保存：${saved?.htmlPath}`);
+  log(`自动文字解读报告已保存：${saved?.mdPath}`);
   log(`Web 看板持续运行于：http://127.0.0.1:${PORT}`);
 }
 

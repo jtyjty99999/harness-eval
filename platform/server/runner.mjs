@@ -26,6 +26,7 @@ import { runClaudeCode } from "./adapters/claude-code.mjs";
 import { runDsh } from "./adapters/dsh.mjs";
 import { runDryRunSimulation } from "./adapters/simulator.mjs";
 import { resolveJavaEnv } from "./adapters/env-check.mjs";
+import { persistPlanReportFiles } from "./report-service.mjs";
 
 const sseClients = new Set();
 const activePlans = new Map();
@@ -650,6 +651,11 @@ export function startPlanExecution(planId) {
       finished_at: new Date().toISOString()
     };
     savePlan(finalPlan);
+    try {
+      persistPlanReportFiles(planId);
+    } catch {
+      // Keep plan completion resilient if report disk write fails
+    }
     broadcastEvent("plan_progress", { plan_id: planId, status: finalPlan.status, progress: finalPlan.progress });
   });
 

@@ -6,6 +6,145 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
+function renderInlineMarkdown(raw) {
+  const escaped = escapeHtml(raw);
+  return escaped
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/\*([^*]+)\*/g, "<em>$1</em>");
+}
+
+function isTableSeparator(line) {
+  return /^\s*\|(?:\s*:?-+:?\s*\|)+\s*$/.test(line);
+}
+
+function splitTableRow(line) {
+  return line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((cell) => cell.trim());
+}
+
+/**
+ * Safely convert executive Markdown (headings, tables, lists, blockquotes,
+ * paragraphs, inline code/bold) into escaped HTML.
+ */
+export function renderMarkdownToHtml(markdown) {
+  const lines = String(markdown || "").replace(/\r\n/g, "\n").split("\n");
+  const out = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    if (!trimmed) {
+      i += 1;
+      continue;
+    }
+
+    if (/^---+$/.test(trimmed)) {
+      out.push("<hr />");
+      i += 1;
+      continue;
+    }
+
+    const headingMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+    if (headingMatch) {
+      const level = Math.min(4, headingMatch[1].length);
+      out.push(`<h${level}>${renderInlineMarkdown(headingMatch[2])}</h${level}>`);
+      i += 1;
+      continue;
+    }
+
+    if (trimmed.startsWith(">")) {
+      const quoteLines = [];
+      while (i < lines.length && lines[i].trim().startsWith(">")) {
+        quoteLines.push(lines[i].trim().replace(/^>\s?/, ""));
+        i += 1;
+      }
+      out.push(`<blockquote>${quoteLines.map(renderInlineMarkdown).join("<br />")}</blockquote>`);
+      continue;
+    }
+
+    if (trimmed.startsWith("|") && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
+      const headers = splitTableRow(lines[i]);
+      i += 2;
+      const bodyRows = [];
+      while (i < lines.length && lines[i].trim().startsWith("|")) {
+        bodyRows.push(splitTableRow(lines[i]));
+        i += 1;
+      }
+      const thead = `<thead><tr>${headers.map((h) => `<th>${renderInlineMarkdown(h)}</th>`).join("")}</tr></thead>`;
+      const tbody = `<tbody>${bodyRows
+        .map((row) => `<tr>${row.map((cell) => `<td>${renderInlineMarkdown(cell)}</td>`).join("")}</tr>`)
+        .join("")}</tbody>`;
+      out.push(`<div class="md-table-wrap"><table>${thead}${tbody}</table></div>`);
+      continue;
+    }
+
+    if (/^\s*[-*]\s+/.test(line)) {
+      const items = [];
+      while (i < lines.length && /^[-*]\s+/.test(lines[i])) {
+        const text = renderInlineMarkdown(lines[i].replace(/^[-*]\s+/, ""));
+        i += 1;
+        const subItems = [];
+        while (i < lines.length && /^\s{2,}[-*]\s+/.test(lines[i])) {
+          subItems.push(`<li>${renderInlineMarkdown(lines[i].replace(/^\s+[-*]\s+/, ""))}</li>`);
+          i += 1;
+        }
+        items.push(`<li>${text}${subItems.length ? `<ul>${subItems.join("")}</ul>` : ""}</li>`);
+      }
+      if (!items.length) {
+        while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
+          items.push(`<li>${renderInlineMarkdown(lines[i].replace(/^\s*[-*]\s+/, ""))}</li>`);
+          i += 1;
+        }
+      }
+      out.push(`<ul>${items.join("")}</ul>`);
+      continue;
+    }
+
+    if (/^\s*\d+\.\s+/.test(line)) {
+      const startMatch = line.match(/^\s*(\d+)\.\s+/);
+      const startNum = startMatch ? Number(startMatch[1]) : 1;
+      const items = [];
+      while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+        const text = renderInlineMarkdown(lines[i].replace(/^\s*\d+\.\s+/, ""));
+        i += 1;
+        const subItems = [];
+        while (i < lines.length && /^\s{2,}[-*]\s+/.test(lines[i])) {
+          subItems.push(`<li>${renderInlineMarkdown(lines[i].replace(/^\s+[-*]\s+/, ""))}</li>`);
+          i += 1;
+        }
+        items.push(`<li>${text}${subItems.length ? `<ul>${subItems.join("")}</ul>` : ""}</li>`);
+      }
+      const startAttr = startNum > 1 ? ` start="${startNum}"` : "";
+      out.push(`<ol${startAttr}>${items.join("")}</ol>`);
+      continue;
+    }
+
+    const paraLines = [];
+    while (
+      i < lines.length &&
+      lines[i].trim() &&
+      !/^(#{1,4})\s+/.test(lines[i].trim()) &&
+      !lines[i].trim().startsWith(">") &&
+      !/^\s*[-*]\s+/.test(lines[i]) &&
+      !/^\s*\d+\.\s+/.test(lines[i]) &&
+      !(lines[i].trim().startsWith("|") && i + 1 < lines.length && isTableSeparator(lines[i + 1]))
+    ) {
+      paraLines.push(lines[i].trim());
+      i += 1;
+    }
+    out.push(`<p>${paraLines.map(renderInlineMarkdown).join("<br />")}</p>`);
+  }
+
+  return out.join("\n");
+}
+
 const SERIES_COLORS_LIGHT = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"];
 
 /**
@@ -88,6 +227,37 @@ export function renderStandaloneReportHtml(report) {
     })
     .join("");
 
+  const analysis = report.analysis || null;
+  const auditChips = [];
+  if (analysis?.audit) {
+    const { upstream_leak_runs = [], blocked_cheat_runs = [], protocol_broken_combos = [], verifier_confounders = [] } =
+      analysis.audit;
+    if (upstream_leak_runs.length > 0) {
+      auditChips.push(`<span class="audit-chip danger">外网泄漏 ${upstream_leak_runs.length} Runs</span>`);
+    } else {
+      auditChips.push(`<span class="audit-chip ok">洁净室 0 外网泄漏</span>`);
+    }
+    if (blocked_cheat_runs.length > 0) {
+      auditChips.push(`<span class="audit-chip warn">权限拦截查答案 ${blocked_cheat_runs.length} Runs</span>`);
+    }
+    if (protocol_broken_combos.length > 0) {
+      auditChips.push(`<span class="audit-chip danger">L3 协议阻断 ${protocol_broken_combos.length} 组合</span>`);
+    }
+    if (verifier_confounders.length > 0) {
+      auditChips.push(`<span class="audit-chip warn">验证器/环境混杂 ${verifier_confounders.length} 类</span>`);
+    }
+    auditChips.push(
+      `<span class="audit-chip">${analysis.has_attached_analysis ? "来源：专家深度附注 + 自动审计" : "来源：自动前置审计解读"}</span>`
+    );
+  }
+  const analysisSectionHtml = analysis?.markdown
+    ? `<h2>5. 文字解读与深度归因报告（前置审计 → 表面成绩与真实评价 → Harness / Model 拆解）</h2>
+  <div class="card">
+    <div class="audit-bar">${auditChips.join("")}</div>
+    <div class="narrative">${renderMarkdownToHtml(analysis.markdown)}</div>
+  </div>`
+    : "";
+
   return `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -114,6 +284,22 @@ export function renderStandaloneReportHtml(report) {
   .badge.fail { background: #fee2e2; color: #991b1b; }
   .tag { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 11px; background: #eef2ff; color: #3730a3; }
   .legend { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 10px; font-size: 12.5px; }
+  .narrative { line-height: 1.72; font-size: 14px; color: #1f2937; }
+  .narrative h1 { font-size: 20px; margin: 4px 0 12px; }
+  .narrative h2 { font-size: 16px; margin: 22px 0 10px; border-bottom: 1px solid #e5e7eb; padding-bottom: 4px; color: #0f172a; }
+  .narrative h3 { font-size: 14.5px; margin: 16px 0 6px; color: #1e293b; }
+  .narrative p { margin: 8px 0; }
+  .narrative ul, .narrative ol { margin: 8px 0; padding-left: 22px; }
+  .narrative li { margin: 4px 0; }
+  .narrative blockquote { margin: 10px 0; padding: 10px 14px; border-left: 3px solid #2a78d6; background: #f8fafc; color: #334155; border-radius: 0 6px 6px 0; }
+  .narrative code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; background: #f1f5f9; padding: 1px 5px; border-radius: 4px; }
+  .narrative hr { border: none; border-top: 1px solid #e2e8f0; margin: 16px 0; }
+  .md-table-wrap { overflow-x: auto; margin: 10px 0; }
+  .audit-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .audit-chip { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #eff6ff; color: #1d4ed8; }
+  .audit-chip.warn { background: #fef3c7; color: #92400e; }
+  .audit-chip.danger { background: #fee2e2; color: #991b1b; }
+  .audit-chip.ok { background: #dcfce7; color: #166534; }
 </style>
 </head>
 <body>
@@ -197,6 +383,8 @@ export function renderStandaloneReportHtml(report) {
       <tbody>${taskRows}</tbody>
     </table>
   </div>
+
+  ${analysisSectionHtml}
 </div>
 </body>
 </html>`;

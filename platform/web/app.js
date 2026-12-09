@@ -695,9 +695,177 @@ async function refreshReportView() {
   }
 
   $("export-html-btn").href = `/api/plans/${encodeURIComponent(planId)}/report.html`;
+  $("export-md-btn").href = `/api/plans/${encodeURIComponent(planId)}/analysis.md`;
   const report = await api(`/api/plans/${encodeURIComponent(planId)}/report`);
   state.lastReport = report;
+  state.analysisView = report.analysis?.has_attached_analysis ? "attached" : "auto";
   renderReport(report);
+}
+
+function renderInlineMd(raw) {
+  return esc(raw)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/\*([^*]+)\*/g, "<em>$1</em>");
+}
+
+function renderNarrativeMarkdown(md) {
+  const lines = String(md || "").replace(/\r\n/g, "\n").split("\n");
+  const out = [];
+  let i = 0;
+  const isSep = (l) => /^\s*\|(?:\s*:?-+:?\s*\|)+\s*$/.test(l);
+  const splitRow = (l) => l.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+
+  while (i < lines.length) {
+    const line = lines[i];
+    const trimmed = line.trim();
+    if (!trimmed) { i += 1; continue; }
+    if (/^---+$/.test(trimmed)) { out.push("<hr />"); i += 1; continue; }
+
+    const hMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+    if (hMatch) {
+      const lvl = Math.min(4, hMatch[1].length);
+      out.push(`<h${lvl}>${renderInlineMd(hMatch[2])}</h${lvl}>`);
+      i += 1;
+      continue;
+    }
+    if (trimmed.startsWith(">")) {
+      const ql = [];
+      while (i < lines.length && lines[i].trim().startsWith(">")) {
+        ql.push(lines[i].trim().replace(/^>\s?/, ""));
+        i += 1;
+      }
+      out.push(`<blockquote>${ql.map(renderInlineMd).join("<br />")}</blockquote>`);
+      continue;
+    }
+    if (trimmed.startsWith("|") && i + 1 < lines.length && isSep(lines[i + 1])) {
+      const headers = splitRow(lines[i]);
+      i += 2;
+      const rows = [];
+      while (i < lines.length && lines[i].trim().startsWith("|")) {
+        rows.push(splitRow(lines[i]));
+        i += 1;
+      }
+      out.push(
+        `<div class="md-table-wrap"><table><thead><tr>${headers.map((h) => `<th>${renderInlineMd(h)}</th>`).join("")}</tr></thead><tbody>${rows
+          .map((r) => `<tr>${r.map((c) => `<td>${renderInlineMd(c)}</td>`).join("")}</tr>`)
+          .join("")}</tbody></table></div>`
+      );
+      continue;
+    }
+    if (/^\s*[-*]\s+/.test(line)) {
+      const items = [];
+      while (i < lines.length && /^[-*]\s+/.test(lines[i])) {
+        const text = renderInlineMd(lines[i].replace(/^[-*]\s+/, ""));
+        i += 1;
+        const subItems = [];
+        while (i < lines.length && /^\s{2,}[-*]\s+/.test(lines[i])) {
+          subItems.push(`<li>${renderInlineMd(lines[i].replace(/^\s+[-*]\s+/, ""))}</li>`);
+          i += 1;
+        }
+        items.push(`<li>${text}${subItems.length ? `<ul>${subItems.join("")}</ul>` : ""}</li>`);
+      }
+      if (!items.length) {
+        while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
+          items.push(`<li>${renderInlineMd(lines[i].replace(/^\s*[-*]\s+/, ""))}</li>`);
+          i += 1;
+        }
+      }
+      out.push(`<ul>${items.join("")}</ul>`);
+      continue;
+    }
+    if (/^\s*\d+\.\s+/.test(line)) {
+      const startMatch = line.match(/^\s*(\d+)\.\s+/);
+      const startNum = startMatch ? Number(startMatch[1]) : 1;
+      const items = [];
+      while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+        const text = renderInlineMd(lines[i].replace(/^\s*\d+\.\s+/, ""));
+        i += 1;
+        const subItems = [];
+        while (i < lines.length && /^\s{2,}[-*]\s+/.test(lines[i])) {
+          subItems.push(`<li>${renderInlineMd(lines[i].replace(/^\s+[-*]\s+/, ""))}</li>`);
+          i += 1;
+        }
+        items.push(`<li>${text}${subItems.length ? `<ul>${subItems.join("")}</ul>` : ""}</li>`);
+      }
+      const startAttr = startNum > 1 ? ` start="${startNum}"` : "";
+      out.push(`<ol${startAttr}>${items.join("")}</ol>`);
+      continue;
+    }
+    const para = [];
+    while (
+      i < lines.length &&
+      lines[i].trim() &&
+      !/^(#{1,4})\s+/.test(lines[i].trim()) &&
+      !lines[i].trim().startsWith(">") &&
+      !/^\s*[-*]\s+/.test(lines[i]) &&
+      !/^\s*\d+\.\s+/.test(lines[i]) &&
+      !(lines[i].trim().startsWith("|") && i + 1 < lines.length && isSep(lines[i + 1]))
+    ) {
+      para.push(lines[i].trim());
+      i += 1;
+    }
+    out.push(`<p>${para.map(renderInlineMd).join("<br />")}</p>`);
+  }
+  return out.join("\n");
+}
+
+function buildAnalysisPanelHtml(report) {
+  const analysis = report.analysis;
+  if (!analysis) return "";
+  const audit = analysis.audit || {};
+  const chips = [];
+  if ((audit.upstream_leak_runs || []).length > 0) {
+    chips.push(`<span class="pill bad">外网泄漏 ${audit.upstream_leak_runs.length} Runs</span>`);
+  } else {
+    chips.push(`<span class="pill good">洁净室 0 外网泄漏</span>`);
+  }
+  if ((audit.blocked_cheat_runs || []).length > 0) {
+    chips.push(`<span class="pill warn">权限拦截查答案 ${audit.blocked_cheat_runs.length} Runs</span>`);
+  }
+  if ((audit.protocol_broken_combos || []).length > 0) {
+    chips.push(`<span class="pill bad">L3 协议阻断 ${audit.protocol_broken_combos.length} 组合</span>`);
+  }
+  if ((audit.verifier_confounders || []).length > 0) {
+    chips.push(`<span class="pill warn">验证器/环境混杂 ${audit.verifier_confounders.length} 类</span>`);
+  }
+  if ((audit.cost_skew_combos || []).length > 0) {
+    chips.push(`<span class="pill warn">费用口径差异 ${audit.cost_skew_combos.length} 组合</span>`);
+  }
+
+  const activeSource =
+    state.analysisView === "auto" || !analysis.has_attached_analysis ? "auto" : "attached";
+  const activeMd =
+    activeSource === "attached" ? analysis.attached_markdown : analysis.auto_markdown;
+
+  const switcherHtml = analysis.has_attached_analysis
+    ? `<div class="sub-tabs" style="border:none;padding:0">
+        <button type="button" class="sub-tab-btn ${activeSource === "attached" ? "active" : ""}" data-analysis-src="attached">专家深度附注</button>
+        <button type="button" class="sub-tab-btn ${activeSource === "auto" ? "active" : ""}" data-analysis-src="auto">自动前置审计版</button>
+      </div>`
+    : `<span class="pill accent">自动前置审计生成</span>`;
+
+  return `<div class="panel" id="narrative-analysis-panel">
+    <div class="panel-header analysis-toolbar">
+      <span>文字解读与深度归因报告（前置审计 → 表面成绩 + 真实评价 → Harness / Model 拆解）</span>
+      <div class="head-actions">
+        ${switcherHtml}
+        <button type="button" class="ghost-btn" id="copy-analysis-md-btn">复制 Markdown</button>
+        <button type="button" class="secondary-btn" id="toggle-analysis-editor-btn">编辑 / 附加专家解读</button>
+      </div>
+    </div>
+    <div class="audit-chip-row">${chips.join("")}</div>
+    <div class="narrative-body" id="narrative-rendered-body">${renderNarrativeMarkdown(activeMd)}</div>
+    <div class="analysis-editor" id="analysis-editor-box" hidden>
+      <div class="muted-xs">支持 Markdown 表格、列表与引用。保存后将附加到当前计划，并同步更新独立 HTML 与 .md 报告（自动审计版仍保留可随时切换）。</div>
+      <textarea id="analysis-editor-input">${esc(analysis.attached_markdown || analysis.auto_markdown || "")}</textarea>
+      <div class="form-actions">
+        <button type="button" class="primary-btn" id="save-analysis-btn">保存专家解读</button>
+        ${analysis.has_attached_analysis ? '<button type="button" class="danger-btn" id="clear-analysis-btn">清除附注（恢复自动版）</button>' : ""}
+        <button type="button" class="ghost-btn" id="cancel-analysis-btn">收起</button>
+      </div>
+    </div>
+  </div>`;
 }
 
 function buildDecayCurveSvg(combos) {
@@ -892,7 +1060,11 @@ function renderReport(report) {
         </table>
       </div>
     </div>
+
+    ${buildAnalysisPanelHtml(report)}
   `;
+
+  bindAnalysisPanelEvents(report);
 
   // Interactive hover tooltips
   const tooltip = $("chart-tooltip");
@@ -921,6 +1093,81 @@ function renderReport(report) {
       switchTab("results");
     });
   });
+}
+
+function bindAnalysisPanelEvents(report) {
+  const analysis = report.analysis;
+  if (!analysis) return;
+
+  $("report-root").querySelectorAll("[data-analysis-src]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.analysisView = btn.dataset.analysisSrc;
+      renderReport(report);
+    });
+  });
+
+  const copyBtn = $("copy-analysis-md-btn");
+  if (copyBtn) {
+    copyBtn.addEventListener("click", async () => {
+      const activeMd =
+        state.analysisView === "auto" || !analysis.has_attached_analysis
+          ? analysis.auto_markdown
+          : analysis.attached_markdown;
+      try {
+        await navigator.clipboard.writeText(activeMd || "");
+        toast("已复制文字解读 Markdown");
+      } catch {
+        toast("复制失败，请使用「导出文字解读 (.md)」按钮");
+      }
+    });
+  }
+
+  const editorBox = $("analysis-editor-box");
+  const toggleBtn = $("toggle-analysis-editor-btn");
+  if (toggleBtn && editorBox) {
+    toggleBtn.addEventListener("click", () => {
+      editorBox.hidden = !editorBox.hidden;
+    });
+  }
+  const cancelBtn = $("cancel-analysis-btn");
+  if (cancelBtn && editorBox) {
+    cancelBtn.addEventListener("click", () => {
+      editorBox.hidden = true;
+    });
+  }
+
+  const saveBtn = $("save-analysis-btn");
+  if (saveBtn) {
+    saveBtn.addEventListener("click", async () => {
+      const text = $("analysis-editor-input")?.value || "";
+      try {
+        await api(`/api/plans/${encodeURIComponent(report.plan_id)}/analysis`, {
+          method: "PUT",
+          body: JSON.stringify({ markdown: text })
+        });
+        toast("专家深度解读已保存并同步更新报告");
+        await refreshReportView();
+      } catch (err) {
+        toast(`保存失败：${err.message}`);
+      }
+    });
+  }
+
+  const clearBtn = $("clear-analysis-btn");
+  if (clearBtn) {
+    clearBtn.addEventListener("click", async () => {
+      try {
+        await api(`/api/plans/${encodeURIComponent(report.plan_id)}/analysis`, {
+          method: "PUT",
+          body: JSON.stringify({ markdown: "" })
+        });
+        toast("已恢复为自动前置审计解读版");
+        await refreshReportView();
+      } catch (err) {
+        toast(`操作失败：${err.message}`);
+      }
+    });
+  }
 }
 
 // ---------- SSE CONNECTION ----------

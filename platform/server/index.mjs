@@ -18,12 +18,14 @@ import {
   getRunMeta,
   readRunEvents,
   readRunDiff,
-  updateRunAttribution
+  updateRunAttribution,
+  saveAttachedPlanAnalysis
 } from "./store.mjs";
 import { checkEnvironmentHealth } from "./adapters/env-check.mjs";
 import { createPlan, startPlanExecution, cancelPlanExecution, subscribeSse } from "./runner.mjs";
-import { buildPlanReport } from "./report.mjs";
 import { renderStandaloneReportHtml } from "./report-html.mjs";
+import { validateAttachedMarkdown } from "./analysis.mjs";
+import { buildFullPlanReport, persistPlanReportFiles } from "./report-service.mjs";
 
 const WEB_DIR = path.resolve(import.meta.dirname, "..", "web");
 const STANDARD_DOC_PATH = path.resolve(import.meta.dirname, "..", "..", "harness-benchmark-standard.html");
@@ -201,33 +203,23 @@ export function createServer() {
         return sendJson(res, 200, { ok: true, data: updated });
       }
 
-      // Comparative Report (Step 6)
+      // Comparative Report & Narrative Analysis (Step 6)
       const reportMatch = pathname.match(/^\/api\/plans\/([^/]+)\/report$/);
       if (method === "GET" && reportMatch) {
         const planId = decodeURIComponent(reportMatch[1]);
-        const plan = getPlan(planId);
-        if (!plan) return sendJson(res, 404, { ok: false, error: "测评计划不存在" });
-        const report = buildPlanReport({
-          plan,
-          runs: listRunsByPlan(planId),
-          tasks: listTasks()
-        });
+        const report = buildFullPlanReport(planId);
+        if (!report) return sendJson(res, 404, { ok: false, error: "测评计划不存在" });
         return sendJson(res, 200, { ok: true, data: report });
       }
       const reportHtmlMatch = pathname.match(/^\/api\/plans\/([^/]+)\/report\.html$/);
       if (method === "GET" && reportHtmlMatch) {
         const planId = decodeURIComponent(reportHtmlMatch[1]);
-        const plan = getPlan(planId);
-        if (!plan) {
+        const report = buildFullPlanReport(planId);
+        if (!report) {
           res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
           res.end("Plan Not Found");
           return;
         }
-        const report = buildPlanReport({
-          plan,
-          runs: listRunsByPlan(planId),
-          tasks: listTasks()
-        });
         const html = renderStandaloneReportHtml(report);
         res.writeHead(200, {
           "Content-Type": "text/html; charset=utf-8",
@@ -235,6 +227,37 @@ export function createServer() {
         });
         res.end(html);
         return;
+      }
+      const analysisMdMatch = pathname.match(/^\/api\/plans\/([^/]+)\/analysis\.md$/);
+      if (method === "GET" && analysisMdMatch) {
+        const planId = decodeURIComponent(analysisMdMatch[1]);
+        const report = buildFullPlanReport(planId);
+        if (!report) {
+          res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+          res.end("Plan Not Found");
+          return;
+        }
+        const source = parsedUrl.searchParams.get("source");
+        const md =
+          source === "auto"
+            ? report.analysis?.auto_markdown || ""
+            : report.analysis?.markdown || "";
+        res.writeHead(200, {
+          "Content-Type": "text/markdown; charset=utf-8",
+          "Content-Disposition": `inline; filename="harness-analysis-${planId}.md"`
+        });
+        res.end(md);
+        return;
+      }
+      const analysisPutMatch = pathname.match(/^\/api\/plans\/([^/]+)\/analysis$/);
+      if (method === "PUT" && analysisPutMatch) {
+        const planId = decodeURIComponent(analysisPutMatch[1]);
+        if (!getPlan(planId)) return sendJson(res, 404, { ok: false, error: "测评计划不存在" });
+        const body = await readBody(req);
+        const validated = validateAttachedMarkdown(body.markdown ?? "");
+        saveAttachedPlanAnalysis(planId, validated);
+        const saved = persistPlanReportFiles(planId);
+        return sendJson(res, 200, { ok: true, data: saved?.report?.analysis || null });
       }
 
       // Preview v1.1 standard doc directly

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { createServer } from "../server/index.mjs";
-import { PLANS_DIR, RUNS_DIR } from "../server/store.mjs";
+import { PLANS_DIR, REPORTS_DIR, RUNS_DIR } from "../server/store.mjs";
 
 test("HTTP API end-to-end: tasks, templates, dry-run plan execution, attribution, and HTML report", async (t) => {
   const server = createServer();
@@ -17,6 +17,9 @@ test("HTTP API end-to-end: tasks, templates, dry-run plan execution, attribution
     await new Promise((resolve) => server.close(resolve));
     if (createdPlanId) {
       fs.rmSync(path.join(PLANS_DIR, `${createdPlanId}.json`), { force: true });
+      fs.rmSync(path.join(REPORTS_DIR, `${createdPlanId}.html`), { force: true });
+      fs.rmSync(path.join(REPORTS_DIR, `${createdPlanId}-analysis.md`), { force: true });
+      fs.rmSync(path.join(REPORTS_DIR, `attached-${createdPlanId}-analysis.md`), { force: true });
     }
     for (const rid of createdRunIds) {
       fs.rmSync(path.join(RUNS_DIR, rid), { recursive: true, force: true });

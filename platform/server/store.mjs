@@ -11,10 +11,11 @@ export const REGISTRY_PATH = path.join(BENCHMARKS_DIR, "registry.json");
 export const DATA_DIR = path.join(import.meta.dirname, "..", "data");
 export const PLANS_DIR = path.join(DATA_DIR, "plans");
 export const RUNS_DIR = path.join(DATA_DIR, "runs");
+export const REPORTS_DIR = path.join(DATA_DIR, "reports");
 export const CONFIG_PATH = path.join(DATA_DIR, "config.json");
 
 function ensureDirs() {
-  for (const dir of [TASKS_DIR, TEMPLATES_DIR, DATA_DIR, PLANS_DIR, RUNS_DIR]) {
+  for (const dir of [TASKS_DIR, TEMPLATES_DIR, DATA_DIR, PLANS_DIR, RUNS_DIR, REPORTS_DIR]) {
     fs.mkdirSync(dir, { recursive: true });
   }
 }
@@ -418,4 +419,55 @@ export function updateRunAttribution(runId, { primary_failure_layer, attribution
     }
   };
   return saveRunMeta(updated);
+}
+
+function assertSafePlanId(planId) {
+  const clean = String(planId || "").trim();
+  if (!/^[a-zA-Z0-9_-]{3,128}$/.test(clean)) {
+    throw new Error("非法的 Plan ID");
+  }
+  return clean;
+}
+
+export function getAttachedAnalysisPath(planId) {
+  return path.join(REPORTS_DIR, `attached-${assertSafePlanId(planId)}-analysis.md`);
+}
+
+export function readAttachedPlanAnalysis(planId) {
+  const filePath = getAttachedAnalysisPath(planId);
+  if (!fs.existsSync(filePath)) return null;
+  const content = fs.readFileSync(filePath, "utf-8").trim();
+  return content.length > 0 ? content + "\n" : null;
+}
+
+export function saveAttachedPlanAnalysis(planId, markdown) {
+  ensureDirs();
+  const filePath = getAttachedAnalysisPath(planId);
+  const trimmed = String(markdown || "").trim();
+  if (!trimmed) {
+    fs.rmSync(filePath, { force: true });
+    return null;
+  }
+  const tmpPath = `${filePath}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+  fs.writeFileSync(tmpPath, trimmed + "\n", "utf-8");
+  fs.renameSync(tmpPath, filePath);
+  return trimmed + "\n";
+}
+
+export function savePlanReportArtifacts(planId, { html, markdown }) {
+  ensureDirs();
+  const safeId = assertSafePlanId(planId);
+  const htmlPath = path.join(REPORTS_DIR, `${safeId}.html`);
+  const mdPath = path.join(REPORTS_DIR, `${safeId}-analysis.md`);
+  if (typeof html === "string") {
+    const tmpHtml = `${htmlPath}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+    fs.writeFileSync(tmpHtml, html, "utf-8");
+    fs.renameSync(tmpHtml, htmlPath);
+  }
+  if (typeof markdown === "string") {
+    const tmpMd = `${mdPath}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+    fs.writeFileSync(tmpMd, markdown, "utf-8");
+    fs.renameSync(tmpMd, mdPath);
+  }
+  return { htmlPath, mdPath };
 }

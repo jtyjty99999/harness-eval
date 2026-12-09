@@ -1,7 +1,16 @@
+import { buildPlanAnalysis } from "./analysis.mjs";
+
 /**
  * Build structured comparative report data for a completed (or partially completed) plan.
  */
-export function buildPlanReport({ plan, runs = [], tasks = [] }) {
+export function buildPlanReport({
+  plan,
+  runs = [],
+  tasks = [],
+  runEventsMap = new Map(),
+  config = null,
+  attachedMarkdown = null
+}) {
   const taskMap = new Map(tasks.map((t) => [t.id, t]));
   const completedRuns = runs.filter((r) => r.status === "completed" || r.status === "failed");
 
@@ -201,7 +210,7 @@ export function buildPlanReport({ plan, runs = [], tasks = [] }) {
   const harnesses = [...new Set(combos.map((c) => c.harness))];
   const models = [...new Set(combos.map((c) => c.model))];
 
-  return {
+  const baseReport = {
     plan_id: plan.id,
     plan_name: plan.name,
     mode: plan.execution_mode,
@@ -214,5 +223,20 @@ export function buildPlanReport({ plan, runs = [], tasks = [] }) {
     models,
     combos,
     task_matrix: taskMatrix
+  };
+
+  const analysis = buildPlanAnalysis({
+    plan,
+    runs,
+    tasks,
+    report: baseReport,
+    runEventsMap,
+    config,
+    attachedMarkdown
+  });
+
+  return {
+    ...baseReport,
+    analysis
   };
 }
