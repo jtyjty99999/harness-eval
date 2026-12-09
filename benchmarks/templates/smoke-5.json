@@ -1,0 +1,24 @@
+{
+  "id": "tpl-smoke-5",
+  "name": "首轮冒烟模板（每维 1 题 · 5 题）",
+  "description": "每个能力维度精选 1 道最具代表性的 Halo 真实 PR 题，n=1 快速验证 2×2 矩阵与全链路遥测",
+  "standard_version": "1.1",
+  "task_runs": [
+    { "task_id": "d1-1-halo-list-pagination-qa", "runs": 1, "spec_contrast": false },
+    { "task_id": "d2-1-halo-comment-status-counts", "runs": 1, "spec_contrast": false },
+    { "task_id": "d3-1-halo-rememberme-cooldown", "runs": 1, "spec_contrast": false },
+    { "task_id": "d4-1-halo-post-page-status-counts", "runs": 1, "spec_contrast": false },
+    { "task_id": "d5-2-halo-iconify-svg-sanitize", "runs": 1, "spec_contrast": true }
+  ],
+  "weights": {
+    "D1": 0.2,
+    "D2": 0.2,
+    "D3": 0.2,
+    "D4": 0.2,
+    "D5": 0.2
+  },
+  "default_matrix": {
+    "harnesses": ["claude-code", "dsh"],
+    "models": ["claude-sonnet-4-5", "deepseek-chat"]
+  }
+}

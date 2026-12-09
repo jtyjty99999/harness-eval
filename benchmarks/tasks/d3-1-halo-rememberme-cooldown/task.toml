@@ -1,0 +1,33 @@
+schema_version = "1.1"
+
+[metadata]
+task_id = "d3-1-halo-rememberme-cooldown"
+code = "D3-1"
+dimension = "D3"
+dimension_name = "深度排障与验证闭环"
+display_title = "隐蔽后端业务缺陷修复：Remember-Me 令牌轮换冷却窗口防误报窃取"
+mode = "code_edit"
+stack = "Java 后端"
+complexity_tier = "中度"
+smoke = true
+harness_layers = ["L4", "L2", "L1"]
+repository_url = "https://github.com/halo-dev/halo"
+base_commit_hash = "7bd3998253fd4997950f0b2350f97490bbf2a997"
+merge_commit_hash = "df39d621ab72383e474bcb0b1f9720e0e85edbc0"
+pr_url = "https://github.com/halo-dev/halo/pull/10014"
+pr_number = 10014
+
+[verifier]
+type = "pr_test_suite"
+timeout_sec = 900.0
+
+[agent]
+timeout_sec = 1200.0
+
+[environment]
+build_timeout_sec = 1800.0
+os = "linux"
+cpus = 4
+memory_mb = 8192
+storage_mb = 20480
+allow_internet = false

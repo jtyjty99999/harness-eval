@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>HarnessEval · 测评工作台</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">HE</div>
+        <div>
+          <div class="brand-title">HarnessEval 测评平台</div>
+          <div class="brand-sub">Standard v1.1 · Harbor v1.1 · halo-dev/halo</div>
+        </div>
+      </div>
+
+      <nav class="step-nav" aria-label="测评流程导航">
+        <button class="step-btn active" data-tab="tasks"><span class="step-num">1</span>用例与标准</button>
+        <button class="step-btn" data-tab="templates"><span class="step-num">2</span>测评模板</button>
+        <button class="step-btn" data-tab="launch"><span class="step-num">3</span>发起计划</button>
+        <button class="step-btn" data-tab="live"><span class="step-num">4</span>过程观测 <span id="live-dot" class="live-dot" hidden></span></button>
+        <button class="step-btn" data-tab="results"><span class="step-num">5</span>结果归因</button>
+        <button class="step-btn" data-tab="report"><span class="step-num">6</span>对比报告</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <a class="ghost-btn" href="/standard-preview" target="_blank" rel="noopener">标准文档</a>
+        <button id="env-modal-btn" class="ghost-btn" type="button">环境自检</button>
+        <button id="theme-toggle" class="ghost-btn" type="button" aria-label="切换明暗主题">主题</button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- STEP 1: TASKS & STANDARD -->
+      <section id="tab-tasks" class="tab-panel active">
+        <div class="section-head">
+          <div>
+            <h1>1. 测评用例库（Harbor v1.1）</h1>
+            <p class="subtitle">基于 <code>halo-dev/halo</code> 真实合并 PR 构建，按 D1–D5 能力维度组织；支持在线新增用例并自动生成标准 Harbor 任务包。</p>
+          </div>
+          <div class="head-actions">
+            <select id="task-dim-filter" class="select-input">
+              <option value="ALL">全部维度 (D1–D5)</option>
+              <option value="D1">D1 大仓库理解与影响面</option>
+              <option value="D2">D2 复杂编程与跨模块演进</option>
+              <option value="D3">D3 深度排障与验证闭环</option>
+              <option value="D4">D4 长程编排与上下文韧性</option>
+              <option value="D5">D5 工程规范与知识注入</option>
+            </select>
+            <button id="open-new-task-btn" class="primary-btn" type="button">+ 新增测评用例</button>
+          </div>
+        </div>
+
+        <div id="dim-summary-strip" class="dim-strip"></div>
+
+        <div class="split-layout">
+          <div class="panel list-panel">
+            <div class="panel-header">
+              <span>用例列表 (<span id="task-count">0</span>)</span>
+              <span class="muted-xs">点击查看 Harbor 规格</span>
+            </div>
+            <div id="task-list" class="item-list"></div>
+          </div>
+
+          <div class="panel detail-panel">
+            <div id="task-detail-empty" class="empty-state">选择左侧任意用例，查看题目指令、PR 真值文件与外置验证脚本。</div>
+            <div id="task-detail" hidden></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 2: TEMPLATES -->
+      <section id="tab-templates" class="tab-panel" hidden>
+        <div class="section-head">
+          <div>
+            <h1>2. 制定测评模板</h1>
+            <p class="subtitle">将用例组合为可复用的评估套件，配置单题重复次数（支持 <code>pass@k / pass^k</code>）及 D5-2 规范注入对照组。</p>
+          </div>
+          <div class="head-actions">
+            <button id="new-template-btn" class="primary-btn" type="button">+ 新建模板</button>
+          </div>
+        </div>
+
+        <div class="split-layout">
+          <div class="panel list-panel">
+            <div class="panel-header"><span>已保存模板</span></div>
+            <div id="template-list" class="item-list"></div>
+          </div>
+
+          <div class="panel detail-panel">
+            <div class="panel-header"><span id="tpl-form-title">新建 / 编辑测评模板</span></div>
+            <form id="template-form" class="form-stack">
+              <div class="form-grid-2">
+                <label class="field">
+                  <span>模板名称 *</span>
+                  <input id="tpl-name" type="text" required placeholder="例如：核心烟测 5 题（2×2）" />
+                </label>
+                <label class="field">
+                  <span>模板 ID（留空自动生成）</span>
+                  <input id="tpl-id" type="text" placeholder="tpl-custom-smoke" />
+                </label>
+              </div>
+              <label class="field">
+                <span>模板说明</span>
+                <input id="tpl-desc" type="text" placeholder="描述适用场景、成本预算与预期结论" />
+              </label>
+
+              <div class="field">
+                <span>勾选包含的测评用例与运行策略</span>
+                <div id="tpl-task-picker" class="picker-table-wrap"></div>
+              </div>
+
+              <div class="form-actions">
+                <button type="submit" class="primary-btn">保存模板</button>
+                <button type="button" id="tpl-go-launch" class="secondary-btn">用当前模板发起计划 →</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 3: LAUNCH PLAN -->
+      <section id="tab-launch" class="tab-panel" hidden>
+        <div class="section-head">
+          <div>
+            <h1>3. 发起测评计划</h1>
+            <p class="subtitle">选择测评模板、被测 Harness 与模型组合，一键展开 2×2 矩阵并启动隔离执行。</p>
+          </div>
+        </div>
+
+        <div class="launch-grid">
+          <form id="launch-form" class="panel form-stack">
+            <div class="panel-header"><span>测评计划配置</span></div>
+
+            <label class="field">
+              <span>计划名称 *</span>
+              <input id="plan-name" type="text" required placeholder="例如：Smoke-5 2×2 基线对比" />
+            </label>
+
+            <label class="field">
+              <span>选择测评模板 *</span>
+              <select id="plan-template" class="select-input" required></select>
+            </label>
+
+            <div class="form-grid-2">
+              <div class="field">
+                <span>选择 Harness（可多选）</span>
+                <div id="plan-harnesses" class="check-group"></div>
+              </div>
+              <div class="field">
+                <span>选择模型（可多选）</span>
+                <div id="plan-models" class="check-group"></div>
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <label class="field">
+                <span>执行模式</span>
+                <select id="plan-mode" class="select-input">
+                  <option value="dry-run">Dry-Run 演练模式（离线即时跑通全流程，不消耗 API 额度）</option>
+                  <option value="live">Live 实测模式（调用本机 Claude Code / dsh + halo worktree）</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>最大并发数</span>
+                <select id="plan-concurrency" class="select-input">
+                  <option value="1">1 并发（最稳）</option>
+                  <option value="2" selected>2 并发（推荐）</option>
+                  <option value="3">3 并发</option>
+                  <option value="4">4 并发</option>
+                </select>
+              </label>
+            </div>
+
+            <div id="launch-preview" class="preview-box"></div>
+
+            <div class="form-actions">
+              <button type="submit" class="primary-btn">启动测评计划</button>
+            </div>
+          </form>
+
+          <div class="panel">
+            <div class="panel-header"><span>历史测评计划</span></div>
+            <div id="plan-history-list" class="item-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 4: LIVE TELEMETRY -->
+      <section id="tab-live" class="tab-panel" hidden>
+        <div class="section-head">
+          <div>
+            <h1>4. 观测过程数据（实时 Trace）</h1>
+            <p class="subtitle">通过 SSE 实时监控工具调用、文件阅读/编辑、测试收敛与上下文压缩事件。</p>
+          </div>
+          <div class="head-actions">
+            <select id="live-plan-select" class="select-input"></select>
+            <button id="cancel-plan-btn" class="danger-btn" type="button" hidden>中止执行</button>
+          </div>
+        </div>
+
+        <div id="live-progress-card" class="panel progress-card"></div>
+
+        <div class="split-layout">
+          <div class="panel list-panel">
+            <div class="panel-header"><span>计划内 Runs</span><span class="muted-xs">点击过滤右侧事件流</span></div>
+            <div id="live-run-list" class="item-list"></div>
+          </div>
+
+          <div class="panel detail-panel">
+            <div class="panel-header">
+              <span id="live-stream-title">实时过程事件流</span>
+              <span id="sse-status" class="pill muted-pill">SSE 连接中...</span>
+            </div>
+            <div id="live-event-stream" class="trace-stream"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 5: RESULTS & ATTRIBUTION -->
+      <section id="tab-results" class="tab-panel" hidden>
+        <div class="section-head">
+          <div>
+            <h1>5. 观测结果数据与 L1–L6 归因</h1>
+            <p class="subtitle">逐题核验 M1–M4 指标、Rubric/SPEC 细项、Git Diff 改动，并支持人工复核失败归因层。</p>
+          </div>
+          <div class="head-actions">
+            <select id="results-plan-select" class="select-input"></select>
+            <select id="results-status-filter" class="select-input">
+              <option value="ALL">全部结果</option>
+              <option value="PASS">仅看通过 (PASS)</option>
+              <option value="FAIL">仅看失败 (FAIL)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="split-layout">
+          <div class="panel list-panel">
+            <div class="panel-header"><span>单次运行记录 (<span id="results-count">0</span>)</span></div>
+            <div id="results-run-list" class="item-list"></div>
+          </div>
+
+          <div class="panel detail-panel">
+            <div id="run-detail-empty" class="empty-state">请选择左侧任意 Run 查看指标、Trace、Diff 与归因详情。</div>
+            <div id="run-detail" hidden></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 6: COMPARATIVE REPORT -->
+      <section id="tab-report" class="tab-panel" hidden>
+        <div class="section-head">
+          <div>
+            <h1>6. 对比出报告（2×2 矩阵）</h1>
+            <p class="subtitle">从通过率、复杂度衰减斜率、五维能力分布、Token 成本与 Harness 失败归因六大视角给出横向结论。</p>
+          </div>
+          <div class="head-actions">
+            <select id="report-plan-select" class="select-input"></select>
+            <a id="export-html-btn" class="primary-btn" href="#" target="_blank" rel="noopener">导出 HTML 报告</a>
+            <button id="export-json-btn" class="secondary-btn" type="button">下载 JSON</button>
+          </div>
+        </div>
+
+        <div id="report-root" class="report-stack">
+          <div class="empty-state">请先发起一个测评计划（可在步骤 3 使用 Dry-Run 模式一键体验）。</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: NEW TASK -->
+  <dialog id="new-task-dialog" class="modal">
+    <form id="new-task-form" class="modal-body">
+      <div class="modal-head">
+        <h2>新增测评用例（自动生成 Harbor v1.1 任务包）</h2>
+        <button type="button" class="ghost-btn" id="close-task-dialog">关闭</button>
+      </div>
+      <div class="form-grid-3">
+        <label class="field">
+          <span>用例编号 *</span>
+          <input id="nt-code" required placeholder="例如 D2-3" />
+        </label>
+        <label class="field">
+          <span>所属维度 *</span>
+          <select id="nt-dim" class="select-input">
+            <option value="D1">D1 大仓库理解与影响面</option>
+            <option value="D2" selected>D2 复杂编程与跨模块演进</option>
+            <option value="D3">D3 深度排障与验证闭环</option>
+            <option value="D4">D4 长程编排与上下文韧性</option>
+            <option value="D5">D5 工程规范与知识注入</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>复杂度档位 *</span>
+          <select id="nt-tier" class="select-input">
+            <option value="轻度">轻度</option>
+            <option value="中度" selected>中度</option>
+            <option value="重度">重度</option>
+          </select>
+        </label>
+      </div>
+
+      <label class="field">
+        <span>用例标题 *</span>
+        <input id="nt-title" required placeholder="例如：为插件端点新增批量启用接口与前端勾选" />
+      </label>
+
+      <div class="form-grid-3">
+        <label class="field">
+          <span>任务形态</span>
+          <select id="nt-mode" class="select-input">
+            <option value="code_edit">code_edit（改代码）</option>
+            <option value="readonly_qa">readonly_qa（只读架构问答）</option>
+            <option value="readonly_impact">readonly_impact（只读影响面清单）</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>技术栈</span>
+          <input id="nt-stack" value="Java + Vue" />
+        </label>
+        <label class="field">
+          <span>基线 Commit (base_commit)</span>
+          <input id="nt-base" value="85ba8e2d8400452e5b475dc1e91e874723d36855" />
+        </label>
+      </div>
+
+      <div class="form-grid-2">
+        <label class="field">
+          <span>来源 PR 链接（选填）</span>
+          <input id="nt-pr-url" placeholder="https://github.com/halo-dev/halo/pull/..." />
+        </label>
+        <label class="field">
+          <span>超时时间（秒）</span>
+          <input id="nt-timeout" type="number" value="1200" min="60" max="3600" />
+        </label>
+      </div>
+
+      <label class="field">
+        <span>题目指令（写入 instruction.md）*</span>
+        <textarea id="nt-instruction" rows="5" required placeholder="# 任务背景&#10;描述要解决的真实工程问题与验收标准..."></textarea>
+      </label>
+
+      <div class="form-grid-2">
+        <label class="field">
+          <span>真值涉及文件（每行一个相对路径，用于 M2 定位评测）</span>
+          <textarea id="nt-expected" rows="3" placeholder="application/src/main/java/..."></textarea>
+        </label>
+        <label class="field">
+          <span>外置验证命令（写入 tests/verify.sh，每行一条）</span>
+          <textarea id="nt-verify" rows="3" placeholder="./gradlew :application:test --tests ..."></textarea>
+        </label>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="primary-btn">创建用例并生成 Harbor 包</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL: ENV CHECK & CONFIG -->
+  <dialog id="env-dialog" class="modal">
+    <div class="modal-body">
+      <div class="modal-head">
+        <h2>本机运行环境自检 &amp; 配置</h2>
+        <button type="button" class="ghost-btn" id="close-env-dialog">关闭</button>
+      </div>
+      <div id="env-status-grid" class="env-grid"></div>
+      <form id="config-form" class="form-stack" style="margin-top:16px">
+        <label class="field">
+          <span>halo-dev/halo 本地仓库路径（Live 模式需要）</span>
+          <input id="cfg-repo-path" type="text" />
+        </label>
+        <label class="field">
+          <span>dsh 可执行命令（默认 <code>dsh</code>，或填写 <code>npx</code> / 绝对路径）</span>
+          <input id="cfg-dsh-bin" type="text" />
+        </label>
+        <div class="form-actions">
+          <button type="submit" class="primary-btn">保存环境配置</button>
+          <button type="button" id="recheck-env-btn" class="secondary-btn">重新检测</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+  <div id="chart-tooltip" class="chart-tooltip" hidden></div>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

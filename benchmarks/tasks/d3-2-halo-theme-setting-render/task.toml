@@ -1,0 +1,33 @@
+schema_version = "1.1"
+
+[metadata]
+task_id = "d3-2-halo-theme-setting-render"
+code = "D3-2"
+dimension = "D3"
+dimension_name = "深度排障与验证闭环"
+display_title = "前端状态/渲染缺陷修复：主题配置无存档时表单不渲染"
+mode = "code_edit"
+stack = "Vue / TS 前端"
+complexity_tier = "中度"
+smoke = false
+harness_layers = ["L3", "L4", "L2"]
+repository_url = "https://github.com/halo-dev/halo"
+base_commit_hash = "9a17b28fce"
+merge_commit_hash = "d147c88153"
+pr_url = "https://github.com/halo-dev/halo/pull/10791"
+pr_number = 10791
+
+[verifier]
+type = "pr_test_suite"
+timeout_sec = 900.0
+
+[agent]
+timeout_sec = 1200.0
+
+[environment]
+build_timeout_sec = 1800.0
+os = "linux"
+cpus = 4
+memory_mb = 8192
+storage_mb = 20480
+allow_internet = false

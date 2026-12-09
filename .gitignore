@@ -1,0 +1,27 @@
+# OS & editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.claude/
+
+# Dependencies & build artifacts
+node_modules/
+*.log
+*.tmp
+
+# Cloned benchmark repositories (clone via setup instructions)
+repos/
+
+# Local runtime state & private gateway config (never commit credentials or local paths)
+platform/data/config.json
+platform/data/plans/
+platform/data/runs/
+platform/data/reports/
+platform/data/*.log
+!platform/data/config.example.json
+
+# Private/internal working drafts & reference exports
+*.docx
+*.pdf
+Agent-Harness-POC*.md

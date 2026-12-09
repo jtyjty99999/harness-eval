@@ -1,0 +1,13 @@
+{
+  "name": "harness-benchmark-platform",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local Agent Harness Evaluation Platform (Harbor v1.1 compatible)",
+  "scripts": {
+    "start": "node server/index.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "smoke": "node scripts/smoke-connectivity.mjs",
+    "live:smoke5": "node scripts/run-live-smoke5.mjs"
+  }
+}

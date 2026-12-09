@@ -1,0 +1,33 @@
+schema_version = "1.1"
+
+[metadata]
+task_id = "d2-2-halo-notification-tab-counts"
+code = "D2-2"
+dimension = "D2"
+dimension_name = "复杂编程与跨模块演进"
+display_title = "跨模块全栈特性：通知中心未读/已读计数与角色权限贯通"
+mode = "code_edit"
+stack = "Java + YAML + Vue"
+complexity_tier = "中度"
+smoke = false
+harness_layers = ["L2", "L3", "L4"]
+repository_url = "https://github.com/halo-dev/halo"
+base_commit_hash = "85ba8e2d8400452e5b475dc1e91e874723d36855"
+merge_commit_hash = "3af789b211"
+pr_url = "https://github.com/halo-dev/halo/pull/10780"
+pr_number = 10780
+
+[verifier]
+type = "pr_test_suite"
+timeout_sec = 900.0
+
+[agent]
+timeout_sec = 1800.0
+
+[environment]
+build_timeout_sec = 1800.0
+os = "linux"
+cpus = 4
+memory_mb = 8192
+storage_mb = 20480
+allow_internet = false

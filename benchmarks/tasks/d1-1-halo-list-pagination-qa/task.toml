@@ -1,0 +1,33 @@
+schema_version = "1.1"
+
+[metadata]
+task_id = "d1-1-halo-list-pagination-qa"
+code = "D1-1"
+dimension = "D1"
+dimension_name = "大仓库理解与影响面分析"
+display_title = "跨层核心链路问答：文章/单页列表查询与分页封装"
+mode = "readonly_qa"
+stack = "Java + Vue"
+complexity_tier = "轻度"
+smoke = true
+harness_layers = ["L2", "L1"]
+repository_url = "https://github.com/halo-dev/halo"
+base_commit_hash = "85ba8e2d8400452e5b475dc1e91e874723d36855"
+merge_commit_hash = ""
+pr_url = ""
+pr_number = 0
+
+[verifier]
+type = "rubric_qa"
+timeout_sec = 300.0
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+build_timeout_sec = 1800.0
+os = "linux"
+cpus = 4
+memory_mb = 8192
+storage_mb = 20480
+allow_internet = false

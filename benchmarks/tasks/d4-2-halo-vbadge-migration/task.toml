@@ -1,0 +1,33 @@
+schema_version = "1.1"
+
+[metadata]
+task_id = "d4-2-halo-vbadge-migration"
+code = "D4-2"
+dimension = "D4"
+dimension_name = "长程任务编排与上下文韧性"
+display_title = "跨模块公共组件抽象与全局收敛重构：新增 VBadge 并全仓迁移计数徽章"
+mode = "code_edit"
+stack = "Vue / TS 前端"
+complexity_tier = "重度"
+smoke = false
+harness_layers = ["L5", "L2", "L4"]
+repository_url = "https://github.com/halo-dev/halo"
+base_commit_hash = "85ba8e2d8400452e5b475dc1e91e874723d36855"
+merge_commit_hash = "cd7a837aa7ca08091c8c352fe7bcf09bbfae3537"
+pr_url = "https://github.com/halo-dev/halo/pull/10778"
+pr_number = 10778
+
+[verifier]
+type = "pr_test_suite"
+timeout_sec = 900.0
+
+[agent]
+timeout_sec = 2400.0
+
+[environment]
+build_timeout_sec = 1800.0
+os = "linux"
+cpus = 4
+memory_mb = 8192
+storage_mb = 20480
+allow_internet = false

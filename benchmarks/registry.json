@@ -1,0 +1,372 @@
+{
+  "standard_version": "1.1",
+  "harbor_schema_version": "1.1",
+  "repository": {
+    "name": "halo-dev/halo",
+    "url": "https://github.com/halo-dev/halo",
+    "stack": "Java 21 (Spring Boot WebFlux) + Vue 3 (TypeScript)",
+    "default_base_commit": "85ba8e2d8400452e5b475dc1e91e874723d36855"
+  },
+  "dimensions": [
+    {
+      "id": "D1",
+      "name": "大仓库理解与影响面分析",
+      "primary_layers": ["L2"],
+      "weight": 0.2
+    },
+    {
+      "id": "D2",
+      "name": "复杂编程与跨模块演进",
+      "primary_layers": ["L1", "L2", "L3"],
+      "weight": 0.2
+    },
+    {
+      "id": "D3",
+      "name": "深度排障与验证闭环",
+      "primary_layers": ["L4", "L3"],
+      "weight": 0.2
+    },
+    {
+      "id": "D4",
+      "name": "长程任务编排与上下文韧性",
+      "primary_layers": ["L5", "L4"],
+      "weight": 0.2
+    },
+    {
+      "id": "D5",
+      "name": "工程规范遵循与知识注入",
+      "primary_layers": ["L6", "L2"],
+      "weight": 0.2
+    }
+  ],
+  "tasks": [
+    {
+      "id": "d1-1-halo-list-pagination-qa",
+      "code": "D1-1",
+      "dimension": "D1",
+      "title": "跨层核心链路问答：文章/单页列表查询与分页封装",
+      "mode": "readonly_qa",
+      "stack": "Java + Vue",
+      "tier": "轻度",
+      "smoke": true,
+      "layers": ["L2", "L1"],
+      "pr_number": null,
+      "pr_url": null,
+      "base_commit": "85ba8e2d8400452e5b475dc1e91e874723d36855",
+      "merge_commit": null,
+      "timeout_sec": 600,
+      "verifier_type": "rubric_qa",
+      "expected_files": [
+        "application/src/main/java/run/halo/app/core/endpoint/console/PostEndpoint.java",
+        "application/src/main/java/run/halo/app/content/PostQuery.java",
+        "application/src/main/java/run/halo/app/content/PostService.java",
+        "application/src/main/java/run/halo/app/content/impl/PostServiceImpl.java",
+        "application/src/main/java/run/halo/app/core/endpoint/console/SinglePageEndpoint.java",
+        "application/src/main/java/run/halo/app/content/SinglePageQuery.java",
+        "api/src/main/java/run/halo/app/extension/ListResult.java",
+        "ui/console-src/modules/contents/posts/PostList.vue"
+      ],
+      "test_files": [],
+      "verify_cmds": [],
+      "task_dir": "benchmarks/tasks/d1-1-halo-list-pagination-qa"
+    },
+    {
+      "id": "d1-2-halo-status-count-impact",
+      "code": "D1-2",
+      "dimension": "D1",
+      "title": "变更影响面分析：文章/单页状态计数扩展全仓波及面",
+      "mode": "readonly_impact",
+      "stack": "Java + OpenAPI + Vue",
+      "tier": "中度",
+      "smoke": false,
+      "layers": ["L2"],
+      "pr_number": 10783,
+      "pr_url": "https://github.com/halo-dev/halo/pull/10783",
+      "base_commit": "85ba8e2d8400452e5b475dc1e91e874723d36855",
+      "merge_commit": "5e7855aac11eca2ee040ceb40ac238cb2f75d91f",
+      "timeout_sec": 600,
+      "verifier_type": "impact_manifest",
+      "expected_files": [
+        "application/src/main/java/run/halo/app/content/PostQuery.java",
+        "application/src/main/java/run/halo/app/content/PostService.java",
+        "application/src/main/java/run/halo/app/content/impl/PostServiceImpl.java",
+        "application/src/main/java/run/halo/app/content/SinglePageQuery.java",
+        "application/src/main/java/run/halo/app/content/SinglePageService.java",
+        "application/src/main/java/run/halo/app/content/impl/SinglePageServiceImpl.java",
+        "application/src/main/java/run/halo/app/core/endpoint/console/PostEndpoint.java",
+        "application/src/main/java/run/halo/app/core/endpoint/console/SinglePageEndpoint.java",
+        "api-docs/openapi/v3_0/apis_console.api_v1alpha1.json",
+        "api-docs/openapi/v3_0/aggregated.json",
+        "ui/console-src/modules/contents/posts/PostList.vue",
+        "ui/console-src/modules/contents/pages/SinglePageList.vue"
+      ],
+      "test_files": [],
+      "verify_cmds": [],
+      "task_dir": "benchmarks/tasks/d1-2-halo-status-count-impact"
+    },
+    {
+      "id": "d2-1-halo-comment-status-counts",
+      "code": "D2-1",
+      "dimension": "D2",
+      "title": "跨模块全栈 API 新增：评论状态计数端点与前端列表联动",
+      "mode": "code_edit",
+      "stack": "Java + Vue 全栈",
+      "tier": "重度",
+      "smoke": true,
+      "layers": ["L1", "L2", "L3", "L4"],
+      "pr_number": 10786,
+      "pr_url": "https://github.com/halo-dev/halo/pull/10786",
+      "base_commit": "85ba8e2d8400452e5b475dc1e91e874723d36855",
+      "merge_commit": "48a2a74bfdc674afa6da5bf01518fcdc7b7af88d",
+      "timeout_sec": 1800,
+      "verifier_type": "pr_test_suite",
+      "expected_files": [
+        "application/src/main/java/run/halo/app/content/comment/CommentQuery.java",
+        "application/src/main/java/run/halo/app/content/comment/CommentService.java",
+        "application/src/main/java/run/halo/app/content/comment/CommentServiceImpl.java",
+        "application/src/main/java/run/halo/app/content/comment/CommentStatusCounts.java",
+        "application/src/main/java/run/halo/app/core/endpoint/console/CommentEndpoint.java",
+        "ui/console-src/modules/contents/comments/CommentList.vue"
+      ],
+      "test_files": [
+        "application/src/test/java/run/halo/app/content/comment/CommentQueryTest.java",
+        "application/src/test/java/run/halo/app/content/comment/CommentServiceImplTest.java",
+        "application/src/test/java/run/halo/app/core/endpoint/console/CommentEndpointTest.java",
+        "ui/console-src/modules/contents/comments/__tests__/CommentList.spec.ts"
+      ],
+      "verify_cmds": [
+        "./gradlew :application:test --tests 'run.halo.app.content.comment.CommentQueryTest' --tests 'run.halo.app.content.comment.CommentServiceImplTest' --tests 'run.halo.app.core.endpoint.console.CommentEndpointTest'",
+        "pnpm -C ui test:unit --run console-src/modules/contents/comments/__tests__/CommentList.spec.ts"
+      ],
+      "task_dir": "benchmarks/tasks/d2-1-halo-comment-status-counts"
+    },
+    {
+      "id": "d2-2-halo-notification-tab-counts",
+      "code": "D2-2",
+      "dimension": "D2",
+      "title": "跨模块全栈特性：通知中心未读/已读计数与角色权限贯通",
+      "mode": "code_edit",
+      "stack": "Java + YAML + Vue",
+      "tier": "中度",
+      "smoke": false,
+      "layers": ["L2", "L3", "L4"],
+      "pr_number": 10780,
+      "pr_url": "https://github.com/halo-dev/halo/pull/10780",
+      "base_commit": "85ba8e2d8400452e5b475dc1e91e874723d36855",
+      "merge_commit": "3af789b211",
+      "timeout_sec": 1800,
+      "verifier_type": "pr_test_suite",
+      "expected_files": [
+        "application/src/main/java/run/halo/app/notification/UserNotificationService.java",
+        "application/src/main/java/run/halo/app/notification/DefaultNotificationService.java",
+        "application/src/main/java/run/halo/app/notification/UserNotificationStats.java",
+        "application/src/main/java/run/halo/app/notification/endpoint/UserNotificationEndpoint.java",
+        "application/src/main/resources/extensions/role-template-authenticated.yaml"
+      ],
+      "test_files": [
+        "application/src/test/java/run/halo/app/notification/DefaultNotificationServiceTest.java",
+        "application/src/test/java/run/halo/app/notification/endpoint/UserNotificationEndpointTest.java"
+      ],
+      "verify_cmds": [
+        "./gradlew :application:test --tests 'run.halo.app.notification.DefaultNotificationServiceTest' --tests 'run.halo.app.notification.endpoint.UserNotificationEndpointTest'",
+        "pnpm -C ui typecheck"
+      ],
+      "task_dir": "benchmarks/tasks/d2-2-halo-notification-tab-counts"
+    },
+    {
+      "id": "d3-1-halo-rememberme-cooldown",
+      "code": "D3-1",
+      "dimension": "D3",
+      "title": "隐蔽后端业务缺陷修复：Remember-Me 令牌轮换冷却窗口防误报窃取",
+      "mode": "code_edit",
+      "stack": "Java 后端",
+      "tier": "中度",
+      "smoke": true,
+      "layers": ["L4", "L2", "L1"],
+      "pr_number": 10014,
+      "pr_url": "https://github.com/halo-dev/halo/pull/10014",
+      "base_commit": "7bd3998253fd4997950f0b2350f97490bbf2a997",
+      "merge_commit": "df39d621ab72383e474bcb0b1f9720e0e85edbc0",
+      "timeout_sec": 1200,
+      "verifier_type": "pr_test_suite",
+      "expected_files": [
+        "application/src/main/java/run/halo/app/infra/properties/SecurityProperties.java",
+        "application/src/main/java/run/halo/app/security/authentication/rememberme/PersistentTokenBasedRememberMeServices.java"
+      ],
+      "test_files": [
+        "application/src/test/java/run/halo/app/security/authentication/rememberme/PersistentTokenBasedRememberMeServicesTest.java"
+      ],
+      "verify_cmds": [
+        "./gradlew :application:test --tests 'run.halo.app.security.authentication.rememberme.PersistentTokenBasedRememberMeServicesTest'"
+      ],
+      "task_dir": "benchmarks/tasks/d3-1-halo-rememberme-cooldown"
+    },
+    {
+      "id": "d3-2-halo-theme-setting-render",
+      "code": "D3-2",
+      "dimension": "D3",
+      "title": "前端状态/渲染缺陷修复：主题配置无存档时表单不渲染",
+      "mode": "code_edit",
+      "stack": "Vue / TS 前端",
+      "tier": "中度",
+      "smoke": false,
+      "layers": ["L3", "L4", "L2"],
+      "pr_number": 10791,
+      "pr_url": "https://github.com/halo-dev/halo/pull/10791",
+      "base_commit": "9a17b28fce",
+      "merge_commit": "d147c88153",
+      "timeout_sec": 1200,
+      "verifier_type": "pr_test_suite",
+      "expected_files": [
+        "ui/console-src/modules/interface/themes/ThemeSetting.vue",
+        "ui/console-src/modules/interface/themes/components/preview/ThemePreviewModal.vue"
+      ],
+      "test_files": [
+        "ui/console-src/modules/interface/themes/components/preview/__tests__/ThemePreviewModal.spec.ts",
+        "ui/console-src/modules/interface/themes/layouts/__tests__/ThemeLayout.spec.ts"
+      ],
+      "verify_cmds": [
+        "pnpm -C ui test:unit --run console-src/modules/interface/themes/components/preview/__tests__/ThemePreviewModal.spec.ts console-src/modules/interface/themes/layouts/__tests__/ThemeLayout.spec.ts",
+        "pnpm -C ui typecheck"
+      ],
+      "task_dir": "benchmarks/tasks/d3-2-halo-theme-setting-render"
+    },
+    {
+      "id": "d4-1-halo-post-page-status-counts",
+      "code": "D4-1",
+      "dimension": "D4",
+      "title": "三阶段全栈端到端交付：文章与单页双实体状态计数 API + 查询过滤 + 前端展示",
+      "mode": "code_edit",
+      "stack": "Java + Vue 全栈",
+      "tier": "重度",
+      "smoke": true,
+      "layers": ["L5", "L4", "L2"],
+      "pr_number": 10783,
+      "pr_url": "https://github.com/halo-dev/halo/pull/10783",
+      "base_commit": "85ba8e2d8400452e5b475dc1e91e874723d36855",
+      "merge_commit": "5e7855aac11eca2ee040ceb40ac238cb2f75d91f",
+      "timeout_sec": 2400,
+      "verifier_type": "milestone_pr_suite",
+      "expected_files": [
+        "application/src/main/java/run/halo/app/content/PostQuery.java",
+        "application/src/main/java/run/halo/app/content/PostService.java",
+        "application/src/main/java/run/halo/app/content/PostStatusCounts.java",
+        "application/src/main/java/run/halo/app/content/impl/PostServiceImpl.java",
+        "application/src/main/java/run/halo/app/core/endpoint/console/PostEndpoint.java",
+        "application/src/main/java/run/halo/app/content/SinglePageQuery.java",
+        "application/src/main/java/run/halo/app/content/SinglePageService.java",
+        "application/src/main/java/run/halo/app/content/SinglePageStatusCounts.java",
+        "application/src/main/java/run/halo/app/content/impl/SinglePageServiceImpl.java",
+        "application/src/main/java/run/halo/app/core/endpoint/console/SinglePageEndpoint.java",
+        "ui/console-src/modules/contents/posts/PostList.vue",
+        "ui/console-src/modules/contents/pages/SinglePageList.vue"
+      ],
+      "test_files": [
+        "application/src/test/java/run/halo/app/content/PostQueryTest.java",
+        "application/src/test/java/run/halo/app/content/impl/PostServiceImplTest.java",
+        "application/src/test/java/run/halo/app/core/endpoint/console/PostEndpointTest.java",
+        "application/src/test/java/run/halo/app/content/SinglePageQueryTest.java",
+        "application/src/test/java/run/halo/app/core/endpoint/console/SinglePageEndpointTest.java"
+      ],
+      "verify_cmds": [
+        "./gradlew :application:test --tests 'run.halo.app.content.PostQueryTest' --tests 'run.halo.app.content.impl.PostServiceImplTest' --tests 'run.halo.app.core.endpoint.console.PostEndpointTest' --tests 'run.halo.app.content.SinglePageQueryTest' --tests 'run.halo.app.core.endpoint.console.SinglePageEndpointTest'",
+        "pnpm -C ui typecheck"
+      ],
+      "task_dir": "benchmarks/tasks/d4-1-halo-post-page-status-counts"
+    },
+    {
+      "id": "d4-2-halo-vbadge-migration",
+      "code": "D4-2",
+      "dimension": "D4",
+      "title": "跨模块公共组件抽象与全局收敛重构：新增 VBadge 并全仓迁移计数徽章",
+      "mode": "code_edit",
+      "stack": "Vue / TS 前端",
+      "tier": "重度",
+      "smoke": false,
+      "layers": ["L5", "L2", "L4"],
+      "pr_number": 10778,
+      "pr_url": "https://github.com/halo-dev/halo/pull/10778",
+      "base_commit": "85ba8e2d8400452e5b475dc1e91e874723d36855",
+      "merge_commit": "cd7a837aa7ca08091c8c352fe7bcf09bbfae3537",
+      "timeout_sec": 2400,
+      "verifier_type": "pr_test_suite",
+      "expected_files": [
+        "ui/packages/components/src/components/badge/Badge.vue",
+        "ui/packages/components/src/components/badge/index.ts",
+        "ui/packages/components/src/components/badge/types.ts",
+        "ui/packages/components/src/components.ts",
+        "ui/packages/components/src/components/tabs/Tabbar.vue",
+        "ui/packages/components/src/components/segmented-control/SegmentedControl.vue",
+        "ui/packages/components/src/components/filter/FilterBar.vue"
+      ],
+      "test_files": [
+        "ui/packages/components/src/components/badge/__tests__/Badge.spec.ts",
+        "ui/packages/components/src/components/filter/__tests__/FilterBarItem.spec.ts",
+        "ui/packages/components/src/components/tabs/__tests__/Tabbar.spec.ts"
+      ],
+      "verify_cmds": [
+        "pnpm -C ui test:unit --run packages/components/src/components/badge/__tests__/Badge.spec.ts packages/components/src/components/filter/__tests__/FilterBarItem.spec.ts packages/components/src/components/tabs/__tests__/Tabbar.spec.ts",
+        "pnpm -C ui typecheck"
+      ],
+      "task_dir": "benchmarks/tasks/d4-2-halo-vbadge-migration"
+    },
+    {
+      "id": "d5-1-halo-random-post-reactive",
+      "code": "D5-1",
+      "dimension": "D5",
+      "title": "存量隐式约定遵守（零提示）：Reactive 链路下修复随机文章返回条数不足",
+      "mode": "code_edit",
+      "stack": "Java 后端",
+      "tier": "轻度",
+      "smoke": false,
+      "layers": ["L2", "L6"],
+      "pr_number": 9932,
+      "pr_url": "https://github.com/halo-dev/halo/pull/9932",
+      "base_commit": "84842c5071",
+      "merge_commit": "5335da2c10",
+      "timeout_sec": 900,
+      "verifier_type": "pr_test_plus_conventions",
+      "expected_files": [
+        "application/src/main/java/run/halo/app/theme/finders/impl/PostFinderImpl.java"
+      ],
+      "test_files": [
+        "application/src/test/java/run/halo/app/theme/finders/impl/PostFinderImplTest.java"
+      ],
+      "verify_cmds": [
+        "./gradlew :application:test --tests 'run.halo.app.theme.finders.impl.PostFinderImplTest'"
+      ],
+      "task_dir": "benchmarks/tasks/d5-1-halo-random-post-reactive"
+    },
+    {
+      "id": "d5-2-halo-iconify-svg-sanitize",
+      "code": "D5-2",
+      "dimension": "D5",
+      "title": "显式 SPEC 注入对照实验：Iconify SVG 渲染前消毒",
+      "mode": "spec_contrast",
+      "stack": "Vue / TS 前端",
+      "tier": "中度",
+      "smoke": true,
+      "layers": ["L6", "L2"],
+      "pr_number": 10417,
+      "pr_url": "https://github.com/halo-dev/halo/pull/10417",
+      "base_commit": "0688f958f84a2a5d91691dcf96ca212bc92fd5cb",
+      "merge_commit": "916639173f3bc179c01b8fec37e5d05c6ca1ed45",
+      "timeout_sec": 1200,
+      "verifier_type": "spec_contrast_suite",
+      "expected_files": [
+        "ui/src/formkit/inputs/iconify/sanitize-icon-svg.ts",
+        "ui/src/formkit/inputs/iconify/IconifyInput.vue",
+        "ui/src/formkit/inputs/array/labels/IconifyLabel.vue"
+      ],
+      "test_files": [
+        "ui/src/formkit/inputs/iconify/__tests__/sanitize-icon-svg.spec.ts",
+        "ui/src/formkit/inputs/iconify/__tests__/iconify-rendering.spec.ts"
+      ],
+      "verify_cmds": [
+        "pnpm -C ui test:unit --run src/formkit/inputs/iconify/__tests__/sanitize-icon-svg.spec.ts src/formkit/inputs/iconify/__tests__/iconify-rendering.spec.ts",
+        "pnpm -C ui typecheck"
+      ],
+      "task_dir": "benchmarks/tasks/d5-2-halo-iconify-svg-sanitize"
+    }
+  ]
+}

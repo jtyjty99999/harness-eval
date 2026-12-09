@@ -1,0 +1,58 @@
+{
+  "repo_local_path": "./repos/halo",
+  "java_home": "",
+  "harnesses": [
+    {
+      "id": "claude-code",
+      "name": "Claude Code",
+      "binary": "claude",
+      "description": "Local Claude Code CLI (-p --output-format stream-json)",
+      "supported_models": ["claude-sonnet-4-5", "deepseek-chat"],
+      "env_overrides": {}
+    },
+    {
+      "id": "dsh",
+      "name": "DeepSeek Harness (dsh)",
+      "binary": "dsh",
+      "description": "DeepSeek Harness CLI (@deepseek-ai/dsh)",
+      "supported_models": ["deepseek-chat", "gpt-4.1"],
+      "env_overrides": {}
+    }
+  ],
+  "models": [
+    {
+      "id": "claude-sonnet-4-5",
+      "name": "Claude Sonnet (Anthropic Messages)",
+      "provider": "anthropic",
+      "protocol": "anthropic-messages",
+      "base_url": "https://api.anthropic.com",
+      "api_key_env": "ANTHROPIC_API_KEY",
+      "input_price_per_1m": 3.0,
+      "cached_price_per_1m": 0.3,
+      "output_price_per_1m": 15.0
+    },
+    {
+      "id": "deepseek-chat",
+      "name": "DeepSeek (Anthropic-compatible Bearer Gateway)",
+      "provider": "anthropic",
+      "protocol": "anthropic-messages",
+      "auth_scheme": "bearer",
+      "base_url": "https://your-gateway.example.com/",
+      "api_key_env": "ANTHROPIC_AUTH_TOKEN",
+      "input_price_per_1m": 0.14,
+      "cached_price_per_1m": 0.035,
+      "output_price_per_1m": 0.28
+    },
+    {
+      "id": "gpt-4.1",
+      "name": "OpenAI-compatible Model",
+      "provider": "openai-compatible",
+      "protocol": "openai-chat-completions",
+      "base_url": "https://your-gateway.example.com/v1",
+      "api_key_env": "OPENAI_API_KEY",
+      "input_price_per_1m": 0.10,
+      "cached_price_per_1m": 0.025,
+      "output_price_per_1m": 0.30
+    }
+  ]
+}

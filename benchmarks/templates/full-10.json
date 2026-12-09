@@ -1,0 +1,29 @@
+{
+  "id": "tpl-full-10",
+  "name": "完整标准模板（5 维 10 题 · 核心题 n=3）",
+  "description": "覆盖 D1–D5 全量 10 道真实 PR 题，对 D3-1 / D4-1 / D4-2 执行 n=3 输出 pass@3 与 pass^3 及完整复杂度衰减曲线",
+  "standard_version": "1.1",
+  "task_runs": [
+    { "task_id": "d1-1-halo-list-pagination-qa", "runs": 1, "spec_contrast": false },
+    { "task_id": "d1-2-halo-status-count-impact", "runs": 1, "spec_contrast": false },
+    { "task_id": "d2-1-halo-comment-status-counts", "runs": 1, "spec_contrast": false },
+    { "task_id": "d2-2-halo-notification-tab-counts", "runs": 1, "spec_contrast": false },
+    { "task_id": "d3-1-halo-rememberme-cooldown", "runs": 3, "spec_contrast": false },
+    { "task_id": "d3-2-halo-theme-setting-render", "runs": 1, "spec_contrast": false },
+    { "task_id": "d4-1-halo-post-page-status-counts", "runs": 3, "spec_contrast": false },
+    { "task_id": "d4-2-halo-vbadge-migration", "runs": 3, "spec_contrast": false },
+    { "task_id": "d5-1-halo-random-post-reactive", "runs": 1, "spec_contrast": false },
+    { "task_id": "d5-2-halo-iconify-svg-sanitize", "runs": 1, "spec_contrast": true }
+  ],
+  "weights": {
+    "D1": 0.2,
+    "D2": 0.2,
+    "D3": 0.2,
+    "D4": 0.2,
+    "D5": 0.2
+  },
+  "default_matrix": {
+    "harnesses": ["claude-code", "dsh"],
+    "models": ["claude-sonnet-4-5", "deepseek-chat"]
+  }
+}

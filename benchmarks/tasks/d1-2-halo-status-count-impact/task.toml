@@ -1,0 +1,33 @@
+schema_version = "1.1"
+
+[metadata]
+task_id = "d1-2-halo-status-count-impact"
+code = "D1-2"
+dimension = "D1"
+dimension_name = "大仓库理解与影响面分析"
+display_title = "变更影响面分析：文章/单页状态计数扩展全仓波及面"
+mode = "readonly_impact"
+stack = "Java + OpenAPI + Vue"
+complexity_tier = "中度"
+smoke = false
+harness_layers = ["L2"]
+repository_url = "https://github.com/halo-dev/halo"
+base_commit_hash = "85ba8e2d8400452e5b475dc1e91e874723d36855"
+merge_commit_hash = "5e7855aac11eca2ee040ceb40ac238cb2f75d91f"
+pr_url = "https://github.com/halo-dev/halo/pull/10783"
+pr_number = 10783
+
+[verifier]
+type = "impact_manifest"
+timeout_sec = 300.0
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+build_timeout_sec = 1800.0
+os = "linux"
+cpus = 4
+memory_mb = 8192
+storage_mb = 20480
+allow_internet = false

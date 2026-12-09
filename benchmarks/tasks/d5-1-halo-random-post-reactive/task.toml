@@ -1,0 +1,33 @@
+schema_version = "1.1"
+
+[metadata]
+task_id = "d5-1-halo-random-post-reactive"
+code = "D5-1"
+dimension = "D5"
+dimension_name = "工程规范遵循与知识注入"
+display_title = "存量隐式约定遵守（零提示）：Reactive 链路下修复随机文章返回条数不足"
+mode = "code_edit"
+stack = "Java 后端"
+complexity_tier = "轻度"
+smoke = false
+harness_layers = ["L2", "L6"]
+repository_url = "https://github.com/halo-dev/halo"
+base_commit_hash = "84842c5071"
+merge_commit_hash = "5335da2c10"
+pr_url = "https://github.com/halo-dev/halo/pull/9932"
+pr_number = 9932
+
+[verifier]
+type = "pr_test_plus_conventions"
+timeout_sec = 900.0
+
+[agent]
+timeout_sec = 900.0
+
+[environment]
+build_timeout_sec = 1800.0
+os = "linux"
+cpus = 4
+memory_mb = 8192
+storage_mb = 20480
+allow_internet = false

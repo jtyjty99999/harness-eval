@@ -1,0 +1,33 @@
+schema_version = "1.1"
+
+[metadata]
+task_id = "d5-2-halo-iconify-svg-sanitize"
+code = "D5-2"
+dimension = "D5"
+dimension_name = "工程规范遵循与知识注入"
+display_title = "显式 SPEC 注入对照实验：Iconify SVG 渲染前消毒"
+mode = "spec_contrast"
+stack = "Vue / TS 前端"
+complexity_tier = "中度"
+smoke = true
+harness_layers = ["L6", "L2"]
+repository_url = "https://github.com/halo-dev/halo"
+base_commit_hash = "0688f958f84a2a5d91691dcf96ca212bc92fd5cb"
+merge_commit_hash = "916639173f3bc179c01b8fec37e5d05c6ca1ed45"
+pr_url = "https://github.com/halo-dev/halo/pull/10417"
+pr_number = 10417
+
+[verifier]
+type = "spec_contrast_suite"
+timeout_sec = 900.0
+
+[agent]
+timeout_sec = 1200.0
+
+[environment]
+build_timeout_sec = 1800.0
+os = "linux"
+cpus = 4
+memory_mb = 8192
+storage_mb = 20480
+allow_internet = false

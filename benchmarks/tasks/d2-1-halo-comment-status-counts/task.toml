@@ -1,0 +1,33 @@
+schema_version = "1.1"
+
+[metadata]
+task_id = "d2-1-halo-comment-status-counts"
+code = "D2-1"
+dimension = "D2"
+dimension_name = "复杂编程与跨模块演进"
+display_title = "跨模块全栈 API 新增：评论状态计数端点与前端列表联动"
+mode = "code_edit"
+stack = "Java + Vue 全栈"
+complexity_tier = "重度"
+smoke = true
+harness_layers = ["L1", "L2", "L3", "L4"]
+repository_url = "https://github.com/halo-dev/halo"
+base_commit_hash = "85ba8e2d8400452e5b475dc1e91e874723d36855"
+merge_commit_hash = "48a2a74bfdc674afa6da5bf01518fcdc7b7af88d"
+pr_url = "https://github.com/halo-dev/halo/pull/10786"
+pr_number = 10786
+
+[verifier]
+type = "pr_test_suite"
+timeout_sec = 900.0
+
+[agent]
+timeout_sec = 1800.0
+
+[environment]
+build_timeout_sec = 1800.0
+os = "linux"
+cpus = 4
+memory_mb = 8192
+storage_mb = 20480
+allow_internet = false

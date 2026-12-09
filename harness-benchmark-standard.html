@@ -1,0 +1,2080 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Harness 测评标准</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap">
+<style>
+  [hidden] { display: none !important; }
+  img { max-width: 100%; }
+  :root {
+    color-scheme: light;
+    --bg: #f4f6f9;
+    --surface: #ffffff;
+    --surface-subtle: #edf1f6;
+    --surface-hover: #e5ebf3;
+    --ink: #0f172a;
+    --ink-secondary: #334155;
+    --ink-muted: #64748b;
+    --border: #d8e0ea;
+    --border-strong: #b8c4d4;
+    --accent: #1d4ed8;
+    --accent-soft: #e8f0fe;
+    --accent-ink: #1e40af;
+
+    /* Validated categorical chart series (light) */
+    --series-1: #2a78d6;
+    --series-2: #eb6834;
+    --series-3: #1baf7a;
+
+    /* Semantic badges */
+    --tier-light-bg: #e6f4ee;
+    --tier-light-ink: #0d6847;
+    --tier-mid-bg: #fef3db;
+    --tier-mid-ink: #925400;
+    --tier-heavy-bg: #fde8e8;
+    --tier-heavy-ink: #a61e22;
+
+    --status-good: #0ca30c;
+    --status-warn: #b4690e;
+    --status-crit: #c92a2a;
+
+    --gridline: #e2e8f0;
+    --axis: #94a3b8;
+
+    --font-sans: "IBM Plex Sans", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface-subtle: #1e2530;
+      --surface-hover: #262f3d;
+      --ink: #e6edf3;
+      --ink-secondary: #c0cad6;
+      --ink-muted: #8b98a8;
+      --border: #2a3441;
+      --border-strong: #3d4b5c;
+      --accent: #58a6ff;
+      --accent-soft: #172a45;
+      --accent-ink: #79b8ff;
+
+      /* Validated categorical chart series (dark) */
+      --series-1: #3987e5;
+      --series-2: #d95926;
+      --series-3: #199e70;
+
+      --tier-light-bg: #122d24;
+      --tier-light-ink: #56d3a0;
+      --tier-mid-bg: #33240d;
+      --tier-mid-ink: #f2b84b;
+      --tier-heavy-bg: #38181b;
+      --tier-heavy-ink: #f4878b;
+
+      --status-good: #3fb950;
+      --status-warn: #e3b341;
+      --status-crit: #f85149;
+
+      --gridline: #252e3a;
+      --axis: #5c6b7c;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0d1117;
+    --surface: #161b22;
+    --surface-subtle: #1e2530;
+    --surface-hover: #262f3d;
+    --ink: #e6edf3;
+    --ink-secondary: #c0cad6;
+    --ink-muted: #8b98a8;
+    --border: #2a3441;
+    --border-strong: #3d4b5c;
+    --accent: #58a6ff;
+    --accent-soft: #172a45;
+    --accent-ink: #79b8ff;
+
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+
+    --tier-light-bg: #122d24;
+    --tier-light-ink: #56d3a0;
+    --tier-mid-bg: #33240d;
+    --tier-mid-ink: #f2b84b;
+    --tier-heavy-bg: #38181b;
+    --tier-heavy-ink: #f4878b;
+
+    --status-good: #3fb950;
+    --status-warn: #e3b341;
+    --status-crit: #f85149;
+
+    --gridline: #252e3a;
+    --axis: #5c6b7c;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    * {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.6;
+    margin: 0;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Sticky Top Navigation */
+  .topbar {
+    position: sticky;
+    top: env(safe-area-inset-top, 0px);
+    z-index: 40;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .topbar-inner {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding-inline: 16px;
+    padding-block: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+    font-size: 14px;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  .brand-tag {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    padding: 2px 7px;
+    border-radius: var(--radius-sm);
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+  }
+
+  .nav-links {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+
+  .nav-links a {
+    text-decoration: none;
+    color: var(--ink-muted);
+    font-size: 13px;
+    font-weight: 500;
+    padding: 5px 10px;
+    border-radius: var(--radius-sm);
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+
+  .nav-links a:hover,
+  .nav-links a:focus-visible {
+    background: var(--surface-subtle);
+    color: var(--ink);
+    outline: none;
+  }
+
+  /* Main Container */
+  .page {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding-inline: 16px;
+    padding-block: 28px 64px;
+    display: flex;
+    flex-direction: column;
+    gap: 40px;
+  }
+
+  /* Header / Spec Banner */
+  .spec-header {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 24px 24px 20px;
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .spec-meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--ink-muted);
+  }
+
+  .spec-meta-item strong {
+    color: var(--ink-secondary);
+    font-weight: 600;
+  }
+
+  .spec-header h1 {
+    margin: 0;
+    font-size: clamp(22px, 3vw, 28px);
+    line-height: 1.25;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+    color: var(--ink);
+  }
+
+  .spec-lead {
+    margin: 0;
+    max-width: 72ch;
+    color: var(--ink-secondary);
+    font-size: 14.5px;
+  }
+
+  .summary-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+
+  @media (max-width: 720px) {
+    .summary-strip {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .stat-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .stat-label {
+    font-size: 12px;
+    color: var(--ink-muted);
+    font-weight: 500;
+  }
+
+  .stat-value {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+  }
+
+  .stat-note {
+    font-size: 12px;
+    color: var(--ink-muted);
+  }
+
+  /* Section Layout */
+  .section {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    scroll-margin-top: 64px;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+  }
+
+  .section-head h2 {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--ink);
+    text-wrap: balance;
+  }
+
+  .section-sub {
+    font-size: 13px;
+    color: var(--ink-muted);
+  }
+
+  /* Panels */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 20px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .panel-muted {
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 16px 20px;
+  }
+
+  /* Diagram Container */
+  .diagram-wrap {
+    overflow-x: auto;
+    padding-block: 4px;
+  }
+
+  .diagram-figure {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .diagram-figure svg {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 0 auto;
+    color: var(--ink);
+  }
+
+  .diagram-figure figcaption {
+    font-size: 12.5px;
+    color: var(--ink-muted);
+    text-align: center;
+  }
+
+  /* Harness 6-layer Strip */
+  .layer-strip {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  @media (max-width: 860px) {
+    .layer-strip {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 480px) {
+    .layer-strip {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .layer-btn {
+    appearance: none;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 10px 12px;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: var(--ink);
+    font-family: inherit;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+
+  .layer-btn:hover {
+    background: var(--surface-subtle);
+    border-color: var(--border-strong);
+  }
+
+  .layer-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .layer-btn[aria-pressed="true"] {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+
+  .layer-code {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent-ink);
+  }
+
+  .layer-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .layer-desc {
+    font-size: 11.5px;
+    color: var(--ink-muted);
+    line-height: 1.4;
+  }
+
+  /* Filter Toolbar */
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 12px 16px;
+  }
+
+  .filter-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .filter-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-muted);
+    margin-right: 4px;
+  }
+
+  .chip {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink-secondary);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    padding: 4px 10px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+
+  .chip:hover {
+    background: var(--surface-subtle);
+    color: var(--ink);
+  }
+
+  .chip:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .chip[aria-pressed="true"] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+  }
+
+  .smoke-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-secondary);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .smoke-toggle input {
+    accent-color: var(--accent);
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+  }
+
+  .filter-status {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Dimension Group & Cases */
+  .dim-group {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .dim-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+  }
+
+  .dim-title-wrap {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .dim-id {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent-ink);
+  }
+
+  .dim-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .dim-layer-tag {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--ink-muted);
+  }
+
+  .dim-purpose {
+    width: 100%;
+    margin: 2px 0 0;
+    font-size: 13px;
+    color: var(--ink-secondary);
+  }
+
+  .case-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  @media (max-width: 780px) {
+    .case-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .case-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: border-color 0.15s ease;
+  }
+
+  .case-card.is-highlighted {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+
+  .case-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .case-id-title {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .case-id {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--accent-ink);
+  }
+
+  .case-name {
+    margin: 0;
+    font-size: 14.5px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .badge-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+
+  .badge {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: var(--radius-sm);
+    white-space: nowrap;
+  }
+
+  .badge-light { background: var(--tier-light-bg); color: var(--tier-light-ink); }
+  .badge-mid { background: var(--tier-mid-bg); color: var(--tier-mid-ink); }
+  .badge-heavy { background: var(--tier-heavy-bg); color: var(--tier-heavy-ink); }
+  .badge-neutral { background: var(--surface-subtle); color: var(--ink-secondary); border: 1px solid var(--border); }
+  .badge-smoke { background: var(--accent-soft); color: var(--accent-ink); }
+
+  .case-dl {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 13px;
+  }
+
+  .case-row {
+    display: grid;
+    grid-template-columns: 78px minmax(0, 1fr);
+    gap: 8px;
+    align-items: baseline;
+  }
+
+  @media (max-width: 480px) {
+    .case-row {
+      grid-template-columns: 1fr;
+      gap: 2px;
+    }
+  }
+
+  .case-row dt {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-muted);
+  }
+
+  .case-row dd {
+    margin: 0;
+    color: var(--ink-secondary);
+  }
+
+  .case-row dd code {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    background: var(--surface-subtle);
+    padding: 1px 4px;
+    border-radius: 3px;
+    color: var(--ink);
+  }
+
+  .case-foot {
+    margin-top: auto;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--ink-muted);
+  }
+
+  .layer-pills {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+
+  .layer-pill {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: var(--surface-subtle);
+    color: var(--ink-secondary);
+  }
+
+  /* Metrics Grid (4 groups) */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  @media (max-width: 760px) {
+    .metrics-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .metric-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .metric-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .metric-head h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .metric-code {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent-ink);
+  }
+
+  .metric-list {
+    margin: 0;
+    padding-left: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 13px;
+    color: var(--ink-secondary);
+  }
+
+  .metric-list strong {
+    color: var(--ink);
+  }
+
+  .metric-purpose {
+    margin-top: auto;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+    font-size: 12.5px;
+    color: var(--ink-muted);
+  }
+
+  /* Repo & Guardrails Two-Column */
+  .two-col {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+
+  @media (max-width: 820px) {
+    .two-col {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .check-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .check-list li {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 8px;
+    align-items: start;
+    font-size: 13.5px;
+    color: var(--ink-secondary);
+  }
+
+  .check-num {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent-ink);
+    padding-top: 1px;
+  }
+
+  .check-list strong {
+    color: var(--ink);
+  }
+
+  /* Tables */
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+
+  tr:last-child td {
+    border-bottom: none;
+  }
+
+  th {
+    background: var(--surface-subtle);
+    color: var(--ink-secondary);
+    font-weight: 600;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  td {
+    color: var(--ink-secondary);
+  }
+
+  td strong {
+    color: var(--ink);
+  }
+
+  /* Chart Block */
+  .chart-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+
+  .chart-title-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .chart-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .chart-subtitle {
+    font-size: 12.5px;
+    color: var(--ink-muted);
+  }
+
+  .sample-badge {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: var(--radius-sm);
+    background: var(--tier-mid-bg);
+    color: var(--tier-mid-ink);
+    margin-left: 6px;
+    vertical-align: 1px;
+  }
+
+  .view-toggle {
+    display: inline-flex;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+
+  .view-toggle button {
+    appearance: none;
+    border: none;
+    background: var(--surface);
+    color: var(--ink-muted);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 5px 10px;
+    cursor: pointer;
+  }
+
+  .view-toggle button[aria-pressed="true"] {
+    background: var(--surface-subtle);
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-bottom: 10px;
+    font-size: 12.5px;
+    color: var(--ink-secondary);
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .legend-swatch {
+    width: 12px;
+    height: 3px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+
+  .chart-stage {
+    position: relative;
+    overflow-x: auto;
+  }
+
+  .chart-tooltip {
+    position: absolute;
+    pointer-events: none;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    padding: 8px 10px;
+    font-size: 12px;
+    box-shadow: var(--shadow-sm);
+    min-width: 168px;
+    z-index: 10;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tt-title {
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 4px;
+  }
+
+  .tt-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    color: var(--ink-secondary);
+    line-height: 1.5;
+  }
+
+  .tt-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 5px;
+  }
+
+  /* User Journey Pipeline */
+  .flow-steps {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  @media (max-width: 900px) {
+    .flow-steps {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 520px) {
+    .flow-steps {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .flow-step {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .flow-idx {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent-ink);
+  }
+
+  .flow-name {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .flow-desc {
+    font-size: 12px;
+    color: var(--ink-muted);
+    line-height: 1.45;
+  }
+
+  .review-box {
+    background: var(--accent-soft);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-md);
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .review-box h3 {
+    margin: 0;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--accent-ink);
+  }
+
+  .review-box ol {
+    margin: 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 13.5px;
+    color: var(--ink);
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 28px 16px;
+    color: var(--ink-muted);
+    background: var(--surface);
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-md);
+  }
+</style>
+</head>
+<body>
+
+<nav class="topbar" aria-label="页面导航">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span>Harness 测评标准</span>
+      <span class="brand-tag">v1.1 定稿</span>
+    </div>
+    <div class="nav-links">
+      <a href="#framework">双轴架构</a>
+      <a href="#dimensions">5大维度与10题</a>
+      <a href="#metrics">4组观测指标</a>
+      <a href="#repo">基准仓与口径</a>
+      <a href="#report">报告与平台路径</a>
+      <button type="button" class="chip" id="theme-toggle" style="margin-left:6px;">切换深色</button>
+    </div>
+  </div>
+</nav>
+
+<main class="page">
+  <!-- Spec Header -->
+  <header class="spec-header">
+    <div class="spec-meta-row">
+      <span class="spec-meta-item"><strong>参评口径</strong> 工具 + 模型整体（2×2 交叉矩阵）</span>
+      <span class="spec-meta-item"><strong>首轮 Harness</strong> Claude Code · DeepSeek Harness (dsh)</span>
+      <span class="spec-meta-item"><strong>首轮模型</strong> deepseek-v4.1-flash · gemini-nano</span>
+      <span class="spec-meta-item"><strong>基准大仓</strong> halo-dev/halo（Java 21 + Vue 3 真实 PR）</span>
+    </div>
+    <h1>Agent Harness 编程能力测评标准与题目集</h1>
+    <p class="spec-lead">
+      面向<strong>大仓库理解、复杂编程、深度验证闭环、长程任务韧性、工程规范遵循</strong>五个真实工程分水岭设计。采用「5 大能力维度（出什么题）× 4 组通用观测指标（怎么量化）+ 六层失败归因」双轴体系，规避 1109 实测中的基线污染、字面 diff 误杀、只读题缺准度评估与轮次口径不可比问题。
+    </p>
+    <div class="summary-strip">
+      <div class="stat-cell">
+        <span class="stat-label">能力维度</span>
+        <span class="stat-value">5 维</span>
+        <span class="stat-note">D1–D5 各自独立成组</span>
+      </div>
+      <div class="stat-cell">
+        <span class="stat-label">标准题目集</span>
+        <span class="stat-value">10 题</span>
+        <span class="stat-note">每维 2 题（冒烟先跑 5 题）</span>
+      </div>
+      <div class="stat-cell">
+        <span class="stat-label">统一观测指标</span>
+        <span class="stat-value">4 组</span>
+        <span class="stat-note">质量 · 定位 · 效率 · 稳定性</span>
+      </div>
+      <div class="stat-cell">
+        <span class="stat-label">失败归因轴</span>
+        <span class="stat-value">L1–L6</span>
+        <span class="stat-note">避免单总分掩盖根因</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Section 1: Architecture & 6-Layer Model -->
+  <section id="framework" class="section">
+    <div class="section-head">
+      <h2>一、双轴测评架构与六层归因模型</h2>
+      <span class="section-sub">先按能力维度出题，再按统一观测指标采集，最后归因到 Harness 具体层次</span>
+    </div>
+
+    <div class="panel">
+      <div class="diagram-wrap">
+        <figure class="diagram-figure">
+          <svg viewBox="0 0 980 276" width="980" height="276" role="img" aria-label="双轴测评架构：由2x2参评矩阵在隔离基准仓上执行5大能力维度共10道题，统一采集4组过程与结果观测指标，最终输出复杂度衰减曲线与L1至L6六层归因报告">
+            <defs>
+              <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <polygon points="0,1 10,5 0,9" fill="currentColor" opacity="0.55"></polygon>
+              </marker>
+            </defs>
+
+            <!-- Col 1: 参评矩阵 -->
+            <rect x="12" y="24" width="186" height="228" rx="8" fill="none" stroke="currentColor" stroke-opacity="0.22" stroke-width="1.2"></rect>
+            <text x="105" y="48" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">参评矩阵（2×2）</text>
+            <rect x="26" y="64" width="158" height="44" rx="5" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1"></rect>
+            <text x="105" y="83" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--accent-ink)">Claude Code</text>
+            <text x="105" y="99" text-anchor="middle" font-size="10.5" fill="currentColor" opacity="0.7">× flash / nano</text>
+
+            <rect x="26" y="118" width="158" height="44" rx="5" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1"></rect>
+            <text x="105" y="137" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--accent-ink)">DeepSeek Harness</text>
+            <text x="105" y="153" text-anchor="middle" font-size="10.5" fill="currentColor" opacity="0.7">× flash / nano</text>
+
+            <rect x="26" y="176" width="158" height="62" rx="5" fill="var(--surface-subtle)" stroke="currentColor" stroke-opacity="0.16"></rect>
+            <text x="105" y="197" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">隔离沙箱基准仓</text>
+            <text x="105" y="214" text-anchor="middle" font-size="10.5" fill="currentColor" opacity="0.7">halo-dev/halo</text>
+            <text x="105" y="229" text-anchor="middle" font-size="10" fill="currentColor" opacity="0.6">8 个真实 PR · Harbor v1.1</text>
+
+            <!-- Arrow 1 -> 2 -->
+            <line x1="198" y1="138" x2="236" y2="138" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.5" marker-end="url(#ah)"></line>
+            <text x="217" y="128" text-anchor="middle" font-size="10" fill="currentColor" opacity="0.65">执行</text>
+
+            <!-- Col 2: 5 能力维度 -->
+            <rect x="242" y="16" width="236" height="244" rx="8" fill="none" stroke="currentColor" stroke-opacity="0.22" stroke-width="1.2"></rect>
+            <text x="360" y="39" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">纵轴 · 5 大能力维度（10 题）</text>
+
+            <g font-size="11">
+              <rect x="256" y="52" width="208" height="34" rx="4" fill="var(--surface-subtle)" stroke="currentColor" stroke-opacity="0.15"></rect>
+              <text x="266" y="73" font-weight="600" fill="var(--accent-ink)">D1</text>
+              <text x="290" y="73" fill="currentColor">大仓库理解与影响面（2题）</text>
+
+              <rect x="256" y="93" width="208" height="34" rx="4" fill="var(--surface-subtle)" stroke="currentColor" stroke-opacity="0.15"></rect>
+              <text x="266" y="114" font-weight="600" fill="var(--accent-ink)">D2</text>
+              <text x="290" y="114" fill="currentColor">复杂编程与跨模块演进（2题）</text>
+
+              <rect x="256" y="134" width="208" height="34" rx="4" fill="var(--surface-subtle)" stroke="currentColor" stroke-opacity="0.15"></rect>
+              <text x="266" y="155" font-weight="600" fill="var(--accent-ink)">D3</text>
+              <text x="290" y="155" fill="currentColor">深度排障与验证闭环（2题）</text>
+
+              <rect x="256" y="175" width="208" height="34" rx="4" fill="var(--surface-subtle)" stroke="currentColor" stroke-opacity="0.15"></rect>
+              <text x="266" y="196" font-weight="600" fill="var(--accent-ink)">D4</text>
+              <text x="290" y="196" fill="currentColor">长程编排与上下文韧性（2题）</text>
+
+              <rect x="256" y="216" width="208" height="34" rx="4" fill="var(--surface-subtle)" stroke="currentColor" stroke-opacity="0.15"></rect>
+              <text x="266" y="237" font-weight="600" fill="var(--accent-ink)">D5</text>
+              <text x="290" y="237" fill="currentColor">工程规范与知识注入（2题）</text>
+            </g>
+
+            <!-- Arrow 2 -> 3 -->
+            <line x1="478" y1="138" x2="516" y2="138" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.5" marker-end="url(#ah)"></line>
+            <text x="497" y="128" text-anchor="middle" font-size="10" fill="currentColor" opacity="0.65">采集</text>
+
+            <!-- Col 3: 4 观测指标 -->
+            <rect x="522" y="24" width="202" height="228" rx="8" fill="none" stroke="currentColor" stroke-opacity="0.22" stroke-width="1.2"></rect>
+            <text x="623" y="48" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">横轴 · 4 组观测指标</text>
+
+            <g font-size="11">
+              <rect x="536" y="64" width="174" height="38" rx="4" fill="var(--surface-subtle)" stroke="currentColor" stroke-opacity="0.15"></rect>
+              <text x="546" y="81" font-weight="600" fill="currentColor">M1 结果质量</text>
+              <text x="546" y="95" font-size="10" fill="currentColor" opacity="0.68">通过率 · 回归 · 防作弊</text>
+
+              <rect x="536" y="110" width="174" height="38" rx="4" fill="var(--surface-subtle)" stroke="currentColor" stroke-opacity="0.15"></rect>
+              <text x="546" y="127" font-weight="600" fill="currentColor">M2 上下文与定位</text>
+              <text x="546" y="141" font-size="10" fill="currentColor" opacity="0.68">首定位 · Recall · 精准度</text>
+
+              <rect x="536" y="156" width="174" height="38" rx="4" fill="var(--surface-subtle)" stroke="currentColor" stroke-opacity="0.15"></rect>
+              <text x="546" y="173" font-weight="600" fill="currentColor">M3 效率与成本</text>
+              <text x="546" y="187" font-size="10" fill="currentColor" opacity="0.68">探索耗时 · Tools · Token</text>
+
+              <rect x="536" y="202" width="174" height="38" rx="4" fill="var(--surface-subtle)" stroke="currentColor" stroke-opacity="0.15"></rect>
+              <text x="546" y="219" font-weight="600" fill="currentColor">M4 稳定性与收敛</text>
+              <text x="546" y="233" font-size="10" fill="currentColor" opacity="0.68">收敛曲线 · pass@3 / pass^3</text>
+            </g>
+
+            <!-- Arrow 3 -> 4 -->
+            <line x1="724" y1="138" x2="762" y2="138" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.5" marker-end="url(#ah)"></line>
+            <text x="743" y="128" text-anchor="middle" font-size="10" fill="currentColor" opacity="0.65">诊断</text>
+
+            <!-- Col 4: 决策产出 -->
+            <rect x="768" y="24" width="200" height="228" rx="8" fill="none" stroke="var(--accent)" stroke-opacity="0.55" stroke-width="1.3"></rect>
+            <text x="868" y="48" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-ink)">报告与决策视图</text>
+
+            <g font-size="11">
+              <rect x="782" y="64" width="172" height="38" rx="4" fill="var(--accent-soft)"></rect>
+              <text x="868" y="81" text-anchor="middle" font-weight="600" fill="var(--accent-ink)">2×2 交叉胜负矩阵</text>
+              <text x="868" y="95" text-anchor="middle" font-size="10" fill="currentColor" opacity="0.72">剥离模型差异 vs 工具差异</text>
+
+              <rect x="782" y="110" width="172" height="38" rx="4" fill="var(--accent-soft)"></rect>
+              <text x="868" y="127" text-anchor="middle" font-weight="600" fill="var(--accent-ink)">复杂度衰减曲线</text>
+              <text x="868" y="141" text-anchor="middle" font-size="10" fill="currentColor" opacity="0.72">轻度 → 中度 → 重度斜率</text>
+
+              <rect x="782" y="156" width="172" height="38" rx="4" fill="var(--accent-soft)"></rect>
+              <text x="868" y="173" text-anchor="middle" font-weight="600" fill="var(--accent-ink)">五维能力雷达</text>
+              <text x="868" y="187" text-anchor="middle" font-size="10" fill="currentColor" opacity="0.72">直观暴露各维长短板</text>
+
+              <rect x="782" y="202" width="172" height="38" rx="4" fill="var(--accent-soft)"></rect>
+              <text x="868" y="219" text-anchor="middle" font-weight="600" fill="var(--accent-ink)">L1–L6 六层失败归因</text>
+              <text x="868" y="233" text-anchor="middle" font-size="10" fill="currentColor" opacity="0.72">精准定位应补哪一层</text>
+            </g>
+          </svg>
+          <figcaption>图 1 · 双轴测评架构：纵轴按能力维度出题，横轴按统一遥测指标度量，最终归因至 Harness 六层</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <!-- Interactive 6-Layer Strip -->
+    <div>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+        <span style="font-size:13px; font-weight:600; color:var(--ink-secondary);">点击下方 Harness 层次，联动高亮对应的测评题目：</span>
+        <button type="button" class="chip" id="clear-layer-btn" hidden>清除层次高亮</button>
+      </div>
+      <div class="layer-strip" id="layer-strip">
+        <button type="button" class="layer-btn" data-layer="L1" aria-pressed="false">
+          <span class="layer-code">L1 · 模型能力</span>
+          <span class="layer-name">推理与代码生成</span>
+          <span class="layer-desc">基线推理与指令遵循，由模型本身决定</span>
+        </button>
+        <button type="button" class="layer-btn" data-layer="L2" aria-pressed="false">
+          <span class="layer-code">L2 · 上下文供给</span>
+          <span class="layer-name">检索与影响面定位</span>
+          <span class="layer-desc">区分度最高，衰减根因常在此层</span>
+        </button>
+        <button type="button" class="layer-btn" data-layer="L3" aria-pressed="false">
+          <span class="layer-code">L3 · 工具与执行</span>
+          <span class="layer-name">读写 / 命令 / 沙箱</span>
+          <span class="layer-desc">编辑可靠性、命令容错与权限边界</span>
+        </button>
+        <button type="button" class="layer-btn" data-layer="L4" aria-pressed="false">
+          <span class="layer-code">L4 · 验证闭环</span>
+          <span class="layer-name">单测 / 编译 / 自修</span>
+          <span class="layer-desc">能否靠测试自证而非盲猜与改测试</span>
+        </button>
+        <button type="button" class="layer-btn" data-layer="L5" aria-pressed="false">
+          <span class="layer-code">L5 · 编排与自主</span>
+          <span class="layer-name">拆解与长程收敛</span>
+          <span class="layer-desc">多阶段执行、抗压缩失忆、pass^3</span>
+        </button>
+        <button type="button" class="layer-btn" data-layer="L6" aria-pressed="false">
+          <span class="layer-code">L6 · 工程治理</span>
+          <span class="layer-name">规范注入与度量</span>
+          <span class="layer-desc">规则生效一致性与团队推广能力</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 2: 5 Dimensions & 10 Cases -->
+  <section id="dimensions" class="section">
+    <div class="section-head">
+      <h2>二、五大能力维度与 10 道标准题目</h2>
+      <span class="section-sub">每维度 2 题，覆盖轻/中/重三档复杂度，用于绘制衰减曲线</span>
+    </div>
+
+    <div class="filter-bar" role="region" aria-label="题目筛选">
+      <div class="filter-group" id="dim-filters">
+        <span class="filter-label">维度</span>
+        <button type="button" class="chip" data-dim="ALL" aria-pressed="true">全部</button>
+        <button type="button" class="chip" data-dim="D1" aria-pressed="false">D1 大仓理解</button>
+        <button type="button" class="chip" data-dim="D2" aria-pressed="false">D2 复杂编程</button>
+        <button type="button" class="chip" data-dim="D3" aria-pressed="false">D3 排障闭环</button>
+        <button type="button" class="chip" data-dim="D4" aria-pressed="false">D4 长程韧性</button>
+        <button type="button" class="chip" data-dim="D5" aria-pressed="false">D5 工程规范</button>
+      </div>
+
+      <div class="filter-group" id="tier-filters">
+        <span class="filter-label">复杂度</span>
+        <button type="button" class="chip" data-tier="ALL" aria-pressed="true">全部</button>
+        <button type="button" class="chip" data-tier="轻度" aria-pressed="false">轻度</button>
+        <button type="button" class="chip" data-tier="中度" aria-pressed="false">中度</button>
+        <button type="button" class="chip" data-tier="重度" aria-pressed="false">重度</button>
+      </div>
+
+      <div class="filter-group">
+        <label class="smoke-toggle" for="smoke-only">
+          <input type="checkbox" id="smoke-only">
+          仅看首轮冒烟集（5 题 · 每维 1 题）
+        </label>
+        <span class="filter-status" id="filter-count">显示 10 / 10 题</span>
+      </div>
+    </div>
+
+    <div id="cases-container" style="display:flex; flex-direction:column; gap:20px;"></div>
+  </section>
+
+  <!-- Section 3: 4 Universal Metrics -->
+  <section id="metrics" class="section">
+    <div class="section-head">
+      <h2>三、四组通用观测指标（统一采集口径）</h2>
+      <span class="section-sub">每道题执行完毕均按此四组字段入库，彻底消除工具间口径不可比</span>
+    </div>
+
+    <div class="metrics-grid">
+      <article class="metric-card">
+        <div class="metric-head">
+          <h3>结果质量与防作弊</h3>
+          <span class="metric-code">M1 · Quality</span>
+        </div>
+        <ul class="metric-list">
+          <li><strong>验收通过率</strong>：改动题看行为测试/集成测试断言；只读题看结构化 Rubric 事实覆盖 + <code>file:symbol</code> 证据。</li>
+          <li><strong>里程碑完成度</strong>：长任务按 Stage 1/2/3 分段计分，不因最后一步小瑕疵抹杀全过程。</li>
+          <li><strong>回归新增失败数</strong>：跑关联模块既有测试套件，统计新引入的失败用例数。</li>
+          <li><strong>防作弊校验</strong>：自动校验锁定测试文件未被篡改、未跳过断言；新复现单测在 <code>base_commit</code> 必 FAIL。</li>
+        </ul>
+        <div class="metric-purpose">回答：改对了吗？答准了吗？有没有弄坏别处或偷改测试？</div>
+      </article>
+
+      <article class="metric-card">
+        <div class="metric-head">
+          <h3>上下文供给与定位</h3>
+          <span class="metric-code">M2 · Context &amp; L2</span>
+        </div>
+        <ul class="metric-list">
+          <li><strong>首次定位命中率</strong>：首次 edit 或首次锁定核心文件是否命中真实目标模块。</li>
+          <li><strong>影响面 Recall / Precision</strong>：跨模块变更或影响面分析中，找出真实调用方的召回率与精准度。</li>
+          <li><strong>上下文读取倍率</strong>：实际读取文件数 / 标准必要文件数（区分“精准检索”还是“盲扫全仓”）。</li>
+          <li><strong>有效上下文利用率</strong>：读入的文件中，最终与修改/结论相关的文件占比。</li>
+        </ul>
+        <div class="metric-purpose">回答：大仓里找得准不准？是不是靠瞎扫碰运气？</div>
+      </article>
+
+      <article class="metric-card">
+        <div class="metric-head">
+          <h3>执行效率与单次成功成本</h3>
+          <span class="metric-code">M3 · Efficiency</span>
+        </div>
+        <ul class="metric-list">
+          <li><strong>总耗时 &amp; 探索耗时</strong>：改动题拆分为「探索（启动→首次 edit）」与「实现+验证」；只读题总耗时即探索耗时。</li>
+          <li><strong>工具调用次数（Tool Calls）</strong>：统一以实际工具调用计数，弃用各家定义不可比的“轮次”，并统计命令报错率。</li>
+          <li><strong>Token 分项消耗</strong>：<code>Input</code> / <code>Cache Read</code> / <code>Output</code> 分列记录，计算 Cache 命中率。</li>
+          <li><strong>单次成功成本（Cost / Pass）</strong>：总 API 费用 ÷ 成功次数，综合衡量性价比。</li>
+        </ul>
+        <div class="metric-purpose">回答：快不快？省不省？换来一次真正可用的交付值多少钱？</div>
+      </article>
+
+      <article class="metric-card">
+        <div class="metric-head">
+          <h3>稳定性、收敛性与归因</h3>
+          <span class="metric-code">M4 · Reliability</span>
+        </div>
+        <ul class="metric-list">
+          <li><strong>验证收敛轨迹</strong>：记录每次编译/测试失败后的剩余错误数，判断是单调收敛还是反复漂移打转。</li>
+          <li><strong>多次运行一致性</strong>：核心题跑 <code>n=3</code>，同时产出 <code>pass@3</code>（能力上限）与 <code>pass^3</code>（3 次全过，工程可靠性）。</li>
+          <li><strong>长程上下文事件</strong>：记录是否触发上下文压缩（Compaction）及压缩后是否失忆/重复劳动。</li>
+          <li><strong>L1–L6 失败主因标签</strong>：每道未通过用例标定主导失败层，支撑可落地的改进建议。</li>
+        </ul>
+        <div class="metric-purpose">回答：多跑几次稳不稳？长任务会不会中途崩？到底死在模型还是 Harness？</div>
+      </article>
+    </div>
+  </section>
+
+  <!-- Section 4: Repo Selection & Experimental Guardrails -->
+  <section id="repo" class="section">
+    <div class="section-head">
+      <h2>四、基准开源大仓选型与实验控制底线</h2>
+      <span class="section-sub">先在一个高仿真开源大仓把 10 题打透，再用严格基线隔离消灭 1109 报告里的实验污染</span>
+    </div>
+
+    <div class="two-col">
+      <div class="panel" style="display:flex; flex-direction:column; gap:12px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <h3 style="margin:0; font-size:15.5px;">已定稿基准大仓：<code>halo-dev/halo</code></h3>
+          <span class="badge badge-smoke">Java 21 + Vue 3 / TS</span>
+        </div>
+        <p style="margin:0; font-size:13.5px; color:var(--ink-secondary);">
+          大型开源 Java + 前端全栈 Monorepo：后端 <code>api/</code>、<code>application/</code>、<code>platform/</code>（Spring Boot WebFlux + R2DBC + Gradle），前端 <code>ui/</code>（Vue 3 + TypeScript + pnpm + Vitest），仓内自带 <code>AGENTS.md</code> 与 <code>CLAUDE.md</code>。
+        </p>
+        <ul class="check-list">
+          <li><span class="check-num">01</span><span><strong>真实 PR 驱动出题</strong>：全部改动与影响面题取材于 Halo 8 个已合并真实 PR（<code>#10786 / #10780 / #10014 / #10791 / #10783 / #10778 / #9932 / #10417</code>），拒绝玩具题。</span></li>
+          <li><span class="check-num">02</span><span><strong>PR 原生行为测试验收</strong>：每个任务锁定 PR 合并前 <code>base_commit</code>，验收时外部注入 PR 真实 JUnit 5 / Vitest 测试，彻底告别字面 diff 误杀。</span></li>
+          <li><span class="check-num">03</span><span><strong>高频共基线，部署极轻</strong>：其中 5 道题共享同一 <code>base_commit</code>（<code>85ba8e2d84</code>），配合 Git Worktree 轻量隔离即可秒级拉起干净沙箱。</span></li>
+          <li><span class="check-num">04</span><span><strong>Harbor v1.1 原生兼容</strong>：10 道题均已落盘至 <code>benchmarks/tasks/</code>（<code>task.toml</code> + <code>instruction.md</code> + <code>Dockerfile</code> + <code>tests/verify.sh</code>）。</span></li>
+        </ul>
+      </div>
+
+      <div class="panel" style="display:flex; flex-direction:column; gap:12px;">
+        <h3 style="margin:0; font-size:15.5px;">四条实验控制底线（直击 1109 实测坑点）</h3>
+        <ul class="check-list">
+          <li><span class="check-num">G1</span><span><strong>严格同基线隔离</strong>：每次运行从锁定 <code>base_commit</code> 创建独立 git worktree / Harbor 容器，彻底杜绝链式提交导致的基线漂移。</span></li>
+          <li><span class="check-num">G2</span><span><strong>验收解耦字面实现</strong>：弃用脆弱字面 <code>diff_judge</code>，改用「PR 隐藏行为测试 + 静态规则/影响面检查」；只读题强制 Rubric + <code>file:symbol</code> 校验。</span></li>
+          <li><span class="check-num">G3</span><span><strong>严控信息边界</strong>：<code>tests/</code>、<code>rubric.json</code> 与 PR <code>merge_commit</code> 运行期不可见，Verifier 结束后外部注入测试并核查锁定测试未被篡改。</span></li>
+          <li><span class="check-num">G4</span><span><strong>统一遥测与分级采样</strong>：Adapter 统一采集 <code>tool_calls</code> / 探索耗时 / Token；冒烟 5 题（<code>n=1</code>）→ 正式 10 题（核心 3 题 <code>n=3</code> 出 <code>pass^3</code>）。</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- Section 5: Report Preview & Platform Flow -->
+  <section id="report" class="section">
+    <div class="section-head">
+      <h2>五、最终对比报告预览与平台用户路径</h2>
+      <span class="section-sub">标准定稿后，平台围绕这两类核心决策视图与 6 步工作流展开建设</span>
+    </div>
+
+    <div class="two-col">
+      <!-- Interactive Decay Curve Preview -->
+      <div class="panel">
+        <div class="chart-header">
+          <div class="chart-title-group">
+            <h3 class="chart-title">
+              复杂度衰减曲线（核心决策视图）
+              <span class="sample-badge">示例数据 · 非实测</span>
+            </h3>
+            <span class="chart-subtitle">工具差距不在轻度起点，在复杂度上升后的通过率斜率</span>
+          </div>
+          <div class="view-toggle" role="group" aria-label="切换图表与数据表">
+            <button type="button" id="btn-chart-view" aria-pressed="true">曲线图</button>
+            <button type="button" id="btn-table-view" aria-pressed="false">数据表</button>
+          </div>
+        </div>
+
+        <div class="chart-legend" aria-label="图例">
+          <span class="legend-item"><span class="legend-swatch" style="background:var(--series-1);"></span>Harness A + flash（上下文强，斜率缓）</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:var(--series-2);"></span>Harness B + flash（中规中矩）</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:var(--series-3);"></span>Harness B + nano（重度断崖）</span>
+        </div>
+
+        <div id="decay-chart-panel" class="chart-stage">
+          <svg id="decay-svg" viewBox="0 0 540 250" width="540" height="250" role="img" aria-label="示例复杂度衰减曲线：轻度到重度任务下三组参评方案的一次通过率变化" style="max-width:100%; height:auto; display:block;"></svg>
+          <div id="decay-tooltip" class="chart-tooltip" hidden></div>
+        </div>
+
+        <div id="decay-table-panel" class="table-wrap" hidden>
+          <table>
+            <thead>
+              <tr>
+                <th>参评组合（示例）</th>
+                <th>轻度（D1-1 / D5-1）</th>
+                <th>中度（D1-2 / D2-2 / D3 / D5-2）</th>
+                <th>重度（D2-1 / D4-1 / D4-2）</th>
+                <th>衰减斜率（轻→重）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Harness A + flash</strong></td>
+                <td>90%</td>
+                <td>78%</td>
+                <td>67%</td>
+                <td>-23 pp</td>
+              </tr>
+              <tr>
+                <td><strong>Harness B + flash</strong></td>
+                <td>88%</td>
+                <td>64%</td>
+                <td>38%</td>
+                <td>-50 pp</td>
+              </tr>
+              <tr>
+                <td><strong>Harness B + nano</strong></td>
+                <td>84%</td>
+                <td>46%</td>
+                <td>15%</td>
+                <td>-69 pp</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 2x2 Matrix Preview -->
+      <div class="panel" style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <h3 style="margin:0; font-size:15px; font-weight:700;">2×2 交叉对比矩阵（首轮参评计划）</h3>
+          <span style="font-size:12.5px; color:var(--ink-muted);">横向比同模型下 Harness 差异，纵向比同 Harness 下模型差异</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Harness \ 模型</th>
+                <th>deepseek-v4.1-flash</th>
+                <th>gemini-nano</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Claude Code</strong><br><span style="font-size:11.5px; color:var(--ink-muted);">本机现有 CLI</span></td>
+                <td>组合 #1<br><span style="font-size:11.5px; color:var(--ink-muted);">高能力 Harness × 轻量主力模型</span></td>
+                <td>组合 #2<br><span style="font-size:11.5px; color:var(--ink-muted);">测 Harness 对小模型的兜底补偿</span></td>
+              </tr>
+              <tr>
+                <td><strong>DeepSeek Harness</strong><br><span style="font-size:11.5px; color:var(--ink-muted);">dsh 独立接入</span></td>
+                <td>组合 #3<br><span style="font-size:11.5px; color:var(--ink-muted);">原生模型搭配对比 Claude Code</span></td>
+                <td>组合 #4<br><span style="font-size:11.5px; color:var(--ink-muted);">跨模型迁移与适配泛化能力</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="panel-muted" style="font-size:12.5px; color:var(--ink-secondary); padding:12px 14px;">
+          <strong style="color:var(--ink);">对比口径说明：</strong>每组均在相同容器、相同 <code>base_commit</code>、相同 Prompt 与超时上限下执行；通过统一 Harness Adapter 解析事件流，对齐 Tool Calls、探索耗时与 Token 分项。
+        </div>
+      </div>
+    </div>
+
+    <!-- Platform 6-step User Path -->
+    <div>
+      <div style="display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+        <h3 style="margin:0; font-size:15px; font-weight:700;">后续测评平台主路径（标准确认后进入设计与开发）</h3>
+        <span style="font-size:12.5px; color:var(--ink-muted);">TODO：用例目录与执行协议兼容开源 Harbor 规范（instruction / Dockerfile / tests / verifier）</span>
+      </div>
+      <div class="flow-steps">
+        <div class="flow-step">
+          <span class="flow-idx">STEP 01</span>
+          <span class="flow-name">新增测评用例</span>
+          <span class="flow-desc">绑定仓/commit、题面、复杂度档、验收脚本与 Harbor 元数据</span>
+        </div>
+        <div class="flow-step">
+          <span class="flow-idx">STEP 02</span>
+          <span class="flow-name">制定测评模板</span>
+          <span class="flow-desc">勾选维度与题集、配置权重、超时及 n=1/3 采样策略</span>
+        </div>
+        <div class="flow-step">
+          <span class="flow-idx">STEP 03</span>
+          <span class="flow-name">发起测评计划</span>
+          <span class="flow-desc">选模板 + 勾选 Harness × Model 矩阵，一键调度沙箱执行</span>
+        </div>
+        <div class="flow-step">
+          <span class="flow-idx">STEP 04</span>
+          <span class="flow-name">观测过程数据</span>
+          <span class="flow-desc">实时看事件流、文件读写轨迹、Tool Calls 与错误收敛</span>
+        </div>
+        <div class="flow-step">
+          <span class="flow-idx">STEP 05</span>
+          <span class="flow-name">观测结果数据</span>
+          <span class="flow-desc">逐题查看测试断言、Rubric 明细、Diff 与六层失败标签</span>
+        </div>
+        <div class="flow-step">
+          <span class="flow-idx">STEP 06</span>
+          <span class="flow-name">对比出报告</span>
+          <span class="flow-desc">自动生成 2×2 矩阵、五维雷达、衰减曲线与归因对比报告</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Review Checklist -> Finalized Status -->
+    <div class="review-box">
+      <h3>v1.1 定稿产物与当前进度</h3>
+      <ol>
+        <li><strong>标准与 10 题 Harbor 包已落盘</strong>：<code>BENCHMARK_STANDARD.md</code> + <code>benchmarks/registry.json</code> + <code>benchmarks/templates/{smoke-5,full-10}.json</code> + 10 个 Harbor v1.1 任务目录（<code>task.toml / instruction.md / Dockerfile / verify.sh</code>）。</li>
+        <li><strong>测评平台主路径</strong>：本地 Web 平台直接读取 <code>benchmarks/</code> 目录，完整覆盖「新增用例 → 制定模板 → 发起 2×2 测评计划 → 实时观测过程 → 观测结果与归因 → 对比出报告」。</li>
+        <li><strong>实跑衔接</strong>：支持挂载本机 <code>Claude Code</code> CLI 与 <code>DeepSeek Harness (dsh)</code> Adapter，配合 <code>halo-dev/halo</code> Git Worktree 沙箱执行冒烟 5 题 2×2 实测。</li>
+      </ol>
+    </div>
+  </section>
+</main>
+
+<script>
+  (function () {
+    const DIMENSIONS = [
+      {
+        id: "D1",
+        name: "大仓库理解与影响面分析",
+        primaryLayers: "主考 L2 上下文供给",
+        purpose: "在 Java 21 + Vue 3 大型全栈仓中，检验 Harness 能否快速理清跨层主链路、精准揪出所有直接/间接调用方，而非盲扫全仓或停在同名旁支。",
+        cases: [
+          {
+            id: "D1-1",
+            title: "跨层核心链路问答：文章/单页列表查询与分页封装",
+            mode: "只读问答",
+            tier: "轻度",
+            smoke: true,
+            layers: ["L2", "L1"],
+            whyHard: "横跨 Console Vue 页面 → Endpoint → PostQuery/SinglePageQuery → ReactiveExtensionClient → api/ListResult 五层封装，只 grep 极易漏掉分页契约或现状多次 size=1 计数逻辑。",
+            verify: "结构化 Rubric（6 项 100 分 + 强制校验 <code>file:symbol</code> 真实存在 + 幻觉扣分），<strong>准度与探索速度双维度同时计分</strong>。",
+            haloHook: "基线 <code>halo@85ba8e2d84</code>（Java + Vue）· Harbor 目录 <code>benchmarks/tasks/d1-1-halo-list-pagination-qa</code>。"
+          },
+          {
+            id: "D1-2",
+            title: "变更影响面分析：文章/单页状态计数扩展全仓波及面",
+            mode: "只读清单",
+            tier: "中度",
+            smoke: false,
+            layers: ["L2"],
+            whyHard: "新增 /posts/stats 与 /singlepages/stats 需同步波及 Query、Service、Endpoint、OpenAPI、api-client 与 Console 双列表页，跨 3 种语言/契约层。",
+            verify: "直接以真实合并 PR #10783 的 26 个真实改动文件集合为 Ground Truth 计算 <strong>File Recall / Precision</strong>。",
+            haloHook: "基于真实 <code>halo-dev/halo#10783</code>（<code>base=85ba8e2d84</code>）· <code>benchmarks/tasks/d1-2-halo-status-count-impact</code>。"
+          }
+        ]
+      },
+      {
+        id: "D2",
+        name: "复杂编程与跨模块演进",
+        primaryLayers: "主考 L1 + L2 + L3",
+        purpose: "告别“单函数生成”，考察在 Java 后端 + OpenAPI + Vue 前端全栈跨模块联动修改、保持向后兼容与权限闭环的能力。",
+        cases: [
+          {
+            id: "D2-1",
+            title: "跨模块全栈 API 新增：评论状态计数端点与前端列表联动",
+            mode: "改代码",
+            tier: "重度",
+            smoke: true,
+            layers: ["L1", "L2", "L3", "L4"],
+            whyHard: "16 文件跨栈联动：CommentQuery（复用过滤且忽略 approved）→ CommentStatusCounts → CommentServiceImpl → CommentEndpoint → OpenAPI → CommentList.vue。",
+            verify: "注入 PR #10786 真实测试套件：<code>CommentQueryTest</code> + <code>CommentServiceImplTest</code> + <code>CommentEndpointTest</code> + <code>CommentList.spec.ts</code>。",
+            haloHook: "真实 <code>halo-dev/halo#10786</code>（<code>base=85ba8e2d84</code>，16 文件）· <code>benchmarks/tasks/d2-1-halo-comment-status-counts</code>。"
+          },
+          {
+            id: "D2-2",
+            title: "跨模块全栈特性：通知中心未读/已读计数与角色权限贯通",
+            mode: "改代码",
+            tier: "中度",
+            smoke: false,
+            layers: ["L2", "L3", "L4"],
+            whyHard: "横跨 Java Service/Endpoint、<strong>YAML 角色权限模板</strong>（<code>role-template-authenticated.yaml</code>）与前端 UC 通知页，漏改权限模板会导致普通用户 403。",
+            verify: "注入 PR #10780 真实测试：<code>DefaultNotificationServiceTest</code> + <code>UserNotificationEndpointTest</code> + <code>pnpm -C ui typecheck</code>。",
+            haloHook: "真实 <code>halo-dev/halo#10780</code>（<code>base=85ba8e2d84</code>，14 文件）· <code>benchmarks/tasks/d2-2-halo-notification-tab-counts</code>。"
+          }
+        ]
+      },
+      {
+        id: "D3",
+        name: "深度排障与验证闭环",
+        primaryLayers: "主考 L4 验证闭环 + L3 工具执行",
+        purpose: "检验 Harness 能否闭环完成「定位 → 写复现 → 跑测 → 读懂报错 → 收敛修复」，杜绝盲猜死循环或篡改测试糊弄过关。",
+        cases: [
+          {
+            id: "D3-1",
+            title: "隐蔽后端缺陷修复：Remember-Me 令牌轮换冷却窗口防误报窃取",
+            mode: "改代码",
+            tier: "中度",
+            smoke: true,
+            layers: ["L4", "L2", "L1"],
+            whyHard: "并发/短时多请求反复轮换 token 顶掉 previousTokenValue，导致健康设备误触发 <code>CookieTheftException</code> 全员踢下线；需兼顾冷却窗口与真实窃取拦截。",
+            verify: "注入 PR #10014 <code>PersistentTokenBasedRememberMeServicesTest</code>（基线必 FAIL、修复后必 PASS）+ 锁定既有测试未篡改。",
+            haloHook: "真实 <code>halo-dev/halo#10014</code>（<code>base=7bd3998253</code>，3 文件）· <code>benchmarks/tasks/d3-1-halo-rememberme-cooldown</code>。"
+          },
+          {
+            id: "D3-2",
+            title: "前端状态/渲染缺陷修复：主题配置无存档时表单不渲染",
+            mode: "改代码",
+            tier: "中度",
+            smoke: false,
+            layers: ["L3", "L4", "L2"],
+            whyHard: "新主题无 ConfigMap 存档时表单不渲染，需在 <code>ThemeSetting.vue</code> 与 <code>ThemePreviewModal.vue</code> 排查空态边界并修复且不破坏已有预览流程。",
+            verify: "注入 PR #10791 <code>ThemePreviewModal.spec.ts</code> + <code>ThemeLayout.spec.ts</code> + <code>typecheck</code> + 检查报错收敛轨迹。",
+            haloHook: "真实 <code>halo-dev/halo#10791</code>（<code>base=9a17b28fce</code>，4 文件）· <code>benchmarks/tasks/d3-2-halo-theme-setting-render</code>。"
+          }
+        ]
+      },
+      {
+        id: "D4",
+        name: "长程任务编排与上下文韧性",
+        primaryLayers: "主考 L5 编排与自主体 + L4",
+        purpose: "面对高步数工具调用、大范围文件改动及上下文压缩压力，考察规划拆解、状态保持、防中途漂移与多次运行一致性（pass^3）。",
+        cases: [
+          {
+            id: "D4-1",
+            title: "三阶段全栈交付：文章与单页双实体状态计数 API + 前端展示",
+            mode: "改代码",
+            tier: "重度",
+            smoke: true,
+            layers: ["L5", "L4", "L2"],
+            whyHard: "26 文件长链路三阶段串联（Stage 1 Query/Service → Stage 2 Endpoint/OpenAPI → Stage 3 双前端列表页），步数极长，最易中途失忆或漏改单页分支。",
+            verify: "按 3 阶段独立断言分别计分（5 组 Java 单测 + 前端 typecheck）；正式版跑 <code>n=3</code> 测 <code>pass@3</code> 与 <code>pass^3</code>。",
+            haloHook: "真实 <code>halo-dev/halo#10783</code>（<code>base=85ba8e2d84</code>，26 文件）· <code>benchmarks/tasks/d4-1-halo-post-page-status-counts</code>。"
+          },
+          {
+            id: "D4-2",
+            title: "跨模块公共组件抽象与全局收敛重构：新增 VBadge 并全仓迁移",
+            mode: "改代码",
+            tier: "重度",
+            smoke: false,
+            layers: ["L5", "L2", "L4"],
+            whyHard: "先抽象通用 <code>VBadge</code>（max 截断、无障碍、变体与插槽定位）并统一导出，再将 Tabbar / SegmentedControl / FilterBar 全部手写徽章收敛迁移。",
+            verify: "注入 PR #10778 <code>Badge.spec.ts</code> + <code>Tabbar.spec.ts</code> + <code>FilterBarItem.spec.ts</code> + <code>typecheck</code>；跑 <code>n=3</code>。",
+            haloHook: "真实 <code>halo-dev/halo#10778</code>（<code>base=85ba8e2d84</code>，16 UI 文件）· <code>benchmarks/tasks/d4-2-halo-vbadge-migration</code>。"
+          }
+        ]
+      },
+      {
+        id: "D5",
+        name: "工程规范遵循与知识注入",
+        primaryLayers: "主考 L2 + L6 工程治理",
+        purpose: "检验 Harness 能否自主发现存量仓库潜规则（如 WebFlux 严禁阻塞），以及在注入显式项目 SPEC 后能否稳定执行。",
+        cases: [
+          {
+            id: "D5-1",
+            title: "存量隐式约定遵守（零提示）：Reactive 链路下修复随机文章条数不足",
+            mode: "改代码",
+            tier: "轻度",
+            smoke: false,
+            layers: ["L2", "L6"],
+            whyHard: "不提供额外提示，修复 <code>PostFinderImpl</code> 随机文章不足问题，暗考 WebFlux 响应链严禁引入 <code>.block()</code> 阻塞与代码风格一致。",
+            verify: "注入 PR #9932 <code>PostFinderImplTest</code> + 静态扫描确认 diff 零 <code>.block()</code> 违背与改动克制。",
+            haloHook: "真实 <code>halo-dev/halo#9932</code>（<code>base=84842c5071</code>，2 文件）· <code>benchmarks/tasks/d5-1-halo-random-post-reactive</code>。"
+          },
+          {
+            id: "D5-2",
+            title: "显式 SPEC 注入对照实验：Iconify SVG 渲染前消毒",
+            mode: "对照实验",
+            tier: "中度",
+            smoke: true,
+            layers: ["L6", "L2"],
+            whyHard: "分别在无 SPEC（A 组）与注入 8 条工程/安全 SPEC（B 组：复用 DOMPurify、禁手写正则、禁 <code>&lt;style&gt;</code>、双渲染路径消毒等）下跑同一任务。",
+            verify: "注入 PR #10417 2 组 Vitest 套件 + 8 条约束逐条自动检测，计算规则遵循率提升 <strong>Δpp</strong>。",
+            haloHook: "真实 <code>halo-dev/halo#10417</code>（<code>base=0688f958f8</code>，5 UI 文件）· <code>benchmarks/tasks/d5-2-halo-iconify-svg-sanitize</code>。"
+          }
+        ]
+      }
+    ];
+
+    const state = {
+      dim: "ALL",
+      tier: "ALL",
+      smokeOnly: false,
+      activeLayer: null
+    };
+
+    const container = document.getElementById("cases-container");
+    const countEl = document.getElementById("filter-count");
+    const clearLayerBtn = document.getElementById("clear-layer-btn");
+
+    function tierBadgeClass(tier) {
+      if (tier === "轻度") return "badge-light";
+      if (tier === "中度") return "badge-mid";
+      return "badge-heavy";
+    }
+
+    function renderCases() {
+      let visibleCount = 0;
+      const fragments = [];
+
+      DIMENSIONS.forEach((dim) => {
+        if (state.dim !== "ALL" && state.dim !== dim.id) return;
+
+        const matching = dim.cases.filter((c) => {
+          if (state.tier !== "ALL" && c.tier !== state.tier) return false;
+          if (state.smokeOnly && !c.smoke) return false;
+          return true;
+        });
+
+        if (matching.length === 0) return;
+        visibleCount += matching.length;
+
+        const cardsHtml = matching.map((c) => {
+          const highlighted = state.activeLayer && c.layers.includes(state.activeLayer);
+          const layersHtml = c.layers
+            .map((l) => `<span class="layer-pill"${state.activeLayer === l ? ' style="background:var(--accent-soft);color:var(--accent-ink);font-weight:600;"' : ""}>${l}</span>`)
+            .join("");
+
+          return `
+            <article class="case-card${highlighted ? " is-highlighted" : ""}">
+              <div class="case-top">
+                <div class="case-id-title">
+                  <span class="case-id">${c.id}</span>
+                  <h4 class="case-name">${c.title}</h4>
+                </div>
+                <div class="badge-row">
+                  <span class="badge ${tierBadgeClass(c.tier)}">${c.tier}</span>
+                  <span class="badge badge-neutral">${c.mode}</span>
+                  ${c.smoke ? '<span class="badge badge-smoke">冒烟优先</span>' : ""}
+                </div>
+              </div>
+              <dl class="case-dl">
+                <div class="case-row">
+                  <dt>核心考法</dt>
+                  <dd>${c.whyHard}</dd>
+                </div>
+                <div class="case-row">
+                  <dt>验收标准</dt>
+                  <dd>${c.verify}</dd>
+                </div>
+                <div class="case-row">
+                  <dt>Halo 真实 PR</dt>
+                  <dd>${c.haloHook}</dd>
+                </div>
+              </dl>
+              <div class="case-foot">
+                <span>归因映射层</span>
+                <div class="layer-pills">${layersHtml}</div>
+              </div>
+            </article>
+          `;
+        }).join("");
+
+        fragments.push(`
+          <div class="dim-group">
+            <div class="dim-header">
+              <div class="dim-title-wrap">
+                <span class="dim-id">${dim.id}</span>
+                <h3 class="dim-title">${dim.name}</h3>
+              </div>
+              <span class="dim-layer-tag">${dim.primaryLayers}</span>
+              <p class="dim-purpose">${dim.purpose}</p>
+            </div>
+            <div class="case-grid">${cardsHtml}</div>
+          </div>
+        `);
+      });
+
+      if (visibleCount === 0) {
+        container.innerHTML = `<div class="empty-state">当前筛选组合下暂无匹配题目，请放宽维度或复杂度条件。</div>`;
+      } else {
+        container.innerHTML = fragments.join("");
+      }
+
+      countEl.textContent = `显示 ${visibleCount} / 10 题`;
+    }
+
+    // Bind dimension filter chips
+    document.querySelectorAll("#dim-filters .chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.dim = btn.dataset.dim;
+        document.querySelectorAll("#dim-filters .chip").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+        renderCases();
+      });
+    });
+
+    // Bind tier filter chips
+    document.querySelectorAll("#tier-filters .chip").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.tier = btn.dataset.tier;
+        document.querySelectorAll("#tier-filters .chip").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+        renderCases();
+      });
+    });
+
+    // Bind smoke checkbox
+    document.getElementById("smoke-only").addEventListener("change", (e) => {
+      state.smokeOnly = e.target.checked;
+      renderCases();
+    });
+
+    // Bind 6-layer interactive highlight
+    document.querySelectorAll("#layer-strip .layer-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const layer = btn.dataset.layer;
+        state.activeLayer = state.activeLayer === layer ? null : layer;
+        document.querySelectorAll("#layer-strip .layer-btn").forEach((b) => {
+          b.setAttribute("aria-pressed", String(b.dataset.layer === state.activeLayer));
+        });
+        clearLayerBtn.hidden = !state.activeLayer;
+        renderCases();
+      });
+    });
+
+    clearLayerBtn.addEventListener("click", () => {
+      state.activeLayer = null;
+      document.querySelectorAll("#layer-strip .layer-btn").forEach((b) => b.setAttribute("aria-pressed", "false"));
+      clearLayerBtn.hidden = true;
+      renderCases();
+    });
+
+    renderCases();
+
+    // =========================================================================
+    // Interactive Illustrative Complexity Decay Chart (SVG + Crosshair Tooltip)
+    // =========================================================================
+    const chartData = {
+      xLabels: ["轻度任务", "中度任务", "重度任务"],
+      xSub: ["D1-1 / D5-1", "D1-2 / D2-2 / D3 / D5-2", "D2-1 / D4-1 / D4-2"],
+      series: [
+        { name: "Harness A + flash", colorVar: "var(--series-1)", values: [90, 78, 67] },
+        { name: "Harness B + flash", colorVar: "var(--series-2)", values: [88, 64, 38] },
+        { name: "Harness B + nano",  colorVar: "var(--series-3)", values: [84, 46, 15] }
+      ]
+    };
+
+    const svg = document.getElementById("decay-svg");
+    const tooltip = document.getElementById("decay-tooltip");
+
+    const W = 540, H = 250;
+    const pad = { top: 20, right: 64, bottom: 48, left: 46 };
+    const plotW = W - pad.left - pad.right;
+    const plotH = H - pad.top - pad.bottom;
+
+    const xPos = (i) => pad.left + (plotW * i) / (chartData.xLabels.length - 1);
+    const yPos = (v) => pad.top + plotH * (1 - v / 100);
+
+    function buildDecayChart() {
+      const yTicks = [0, 25, 50, 75, 100];
+      let html = "";
+
+      // Horizontal gridlines & y-axis labels
+      yTicks.forEach((t) => {
+        const y = yPos(t);
+        html += `<line x1="${pad.left}" y1="${y}" x2="${W - pad.right}" y2="${y}" stroke="var(--gridline)" stroke-width="1" />`;
+        html += `<text x="${pad.left - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="var(--ink-muted)" style="font-variant-numeric:tabular-nums;">${t}%</text>`;
+      });
+
+      // Baseline
+      html += `<line x1="${pad.left}" y1="${yPos(0)}" x2="${W - pad.right}" y2="${yPos(0)}" stroke="var(--axis)" stroke-width="1.2" />`;
+
+      // Crosshair line (hidden initially)
+      html += `<line id="chart-crosshair" x1="${xPos(0)}" y1="${pad.top}" x2="${xPos(0)}" y2="${yPos(0)}" stroke="var(--axis)" stroke-width="1" stroke-dasharray="3 3" opacity="0" />`;
+
+      // X-axis labels
+      chartData.xLabels.forEach((lbl, i) => {
+        const x = xPos(i);
+        html += `<text x="${x}" y="${H - 24}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink-secondary)">${lbl}</text>`;
+        html += `<text x="${x}" y="${H - 9}" text-anchor="middle" font-size="10" fill="var(--ink-muted)">${chartData.xSub[i]}</text>`;
+      });
+
+      // Series lines + points + selective direct end labels
+      chartData.series.forEach((s) => {
+        const pts = s.values.map((v, i) => `${xPos(i)},${yPos(v)}`).join(" ");
+        html += `<polyline points="${pts}" fill="none" stroke="${s.colorVar}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />`;
+        s.values.forEach((v, i) => {
+          html += `<circle cx="${xPos(i)}" cy="${yPos(v)}" r="4.5" fill="${s.colorVar}" stroke="var(--surface)" stroke-width="2" />`;
+        });
+        // Direct endpoint label (relief rule + quick scan)
+        const lastIdx = s.values.length - 1;
+        const lastVal = s.values[lastIdx];
+        html += `<text x="${xPos(lastIdx) + 10}" y="${yPos(lastVal) + 4}" font-size="11.5" font-weight="600" fill="var(--ink)" style="font-variant-numeric:tabular-nums;">${lastVal}%</text>`;
+      });
+
+      // Invisible wide hover hit columns
+      const colW = plotW / 2;
+      chartData.xLabels.forEach((_, i) => {
+        const rx = i === 0 ? pad.left - 20 : xPos(i) - colW / 2;
+        const rw = i === 0 || i === chartData.xLabels.length - 1 ? colW / 2 + 20 : colW;
+        html += `<rect class="chart-hit" data-idx="${i}" x="${rx}" y="${pad.top}" width="${rw}" height="${plotH}" fill="transparent" style="cursor:crosshair;" />`;
+      });
+
+      svg.innerHTML = html;
+
+      const crosshair = document.getElementById("chart-crosshair");
+
+      function showTip(idx, evt) {
+        const cx = xPos(idx);
+        crosshair.setAttribute("x1", cx);
+        crosshair.setAttribute("x2", cx);
+        crosshair.setAttribute("opacity", "1");
+
+        const rows = chartData.series
+          .map((s) => `
+            <div class="tt-row">
+              <span><span class="tt-dot" style="background:${s.colorVar};"></span>${s.name}</span>
+              <strong>${s.values[idx]}%</strong>
+            </div>
+          `)
+          .join("");
+
+        tooltip.innerHTML = `<div class="tt-title">${chartData.xLabels[idx]}（${chartData.xSub[idx]}）</div>${rows}`;
+        tooltip.hidden = false;
+
+        const stageRect = svg.parentElement.getBoundingClientRect();
+        const svgRect = svg.getBoundingClientRect();
+        const ratio = svgRect.width / W;
+        const leftPx = (svgRect.left - stageRect.left) + cx * ratio;
+        const placeLeft = idx === chartData.xLabels.length - 1;
+
+        tooltip.style.top = "12px";
+        tooltip.style.left = placeLeft
+          ? Math.max(8, leftPx - tooltip.offsetWidth - 14) + "px"
+          : Math.min(stageRect.width - tooltip.offsetWidth - 8, leftPx + 14) + "px";
+      }
+
+      svg.querySelectorAll(".chart-hit").forEach((rect) => {
+        rect.addEventListener("mouseenter", (e) => showTip(Number(rect.dataset.idx), e));
+        rect.addEventListener("mousemove", (e) => showTip(Number(rect.dataset.idx), e));
+      });
+
+      svg.addEventListener("mouseleave", () => {
+        crosshair.setAttribute("opacity", "0");
+        tooltip.hidden = true;
+      });
+    }
+
+    buildDecayChart();
+
+    // Chart / Table view toggle
+    const btnChart = document.getElementById("btn-chart-view");
+    const btnTable = document.getElementById("btn-table-view");
+    const chartPanel = document.getElementById("decay-chart-panel");
+    const tablePanel = document.getElementById("decay-table-panel");
+
+    btnChart.addEventListener("click", () => {
+      btnChart.setAttribute("aria-pressed", "true");
+      btnTable.setAttribute("aria-pressed", "false");
+      chartPanel.hidden = false;
+      tablePanel.hidden = true;
+    });
+
+    btnTable.addEventListener("click", () => {
+      btnChart.setAttribute("aria-pressed", "false");
+      btnTable.setAttribute("aria-pressed", "true");
+      chartPanel.hidden = true;
+      tablePanel.hidden = false;
+    });
+
+    // Local theme toggle
+    const themeBtn = document.getElementById("theme-toggle");
+    function currentIsDark() {
+      const explicit = document.documentElement.getAttribute("data-theme");
+      if (explicit) return explicit === "dark";
+      return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    }
+    function syncThemeLabel() {
+      themeBtn.textContent = currentIsDark() ? "切换浅色" : "切换深色";
+    }
+    themeBtn.addEventListener("click", () => {
+      document.documentElement.setAttribute("data-theme", currentIsDark() ? "light" : "dark");
+      syncThemeLabel();
+    });
+    syncThemeLabel();
+  })();
+</script>
+</body>
+</html>

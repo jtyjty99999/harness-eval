@@ -1,0 +1,61 @@
+{
+  "max_score": 100,
+  "hallucination_penalty_per_invalid_path": 10,
+  "criteria": [
+    {
+      "id": "R1",
+      "weight": 15,
+      "point": "准确指出 PostEndpoint 与 SinglePageEndpoint 路径及列表查询路由",
+      "keywords": ["PostEndpoint", "SinglePageEndpoint", "listPost", "listSinglePage"],
+      "required_files": [
+        "application/src/main/java/run/halo/app/core/endpoint/console/PostEndpoint.java",
+        "application/src/main/java/run/halo/app/core/endpoint/console/SinglePageEndpoint.java"
+      ]
+    },
+    {
+      "id": "R2",
+      "weight": 15,
+      "point": "准确说明 PostQuery / SinglePageQuery 继承自 SortableRequest 并列出 publishPhase、keyword 等过滤条件",
+      "keywords": ["PostQuery", "SinglePageQuery", "SortableRequest", "publishPhase"],
+      "required_files": [
+        "application/src/main/java/run/halo/app/content/PostQuery.java",
+        "application/src/main/java/run/halo/app/content/SinglePageQuery.java"
+      ]
+    },
+    {
+      "id": "R3",
+      "weight": 15,
+      "point": "准确描述 PostServiceImpl / SinglePageServiceImpl 中 toListOptions / toPageRequest 与 ReactiveExtensionClient.listBy 的响应式调用链",
+      "keywords": ["PostServiceImpl", "SinglePageServiceImpl", "ListOptions", "ReactiveExtensionClient"],
+      "required_files": [
+        "application/src/main/java/run/halo/app/content/impl/PostServiceImpl.java",
+        "application/src/main/java/run/halo/app/content/impl/SinglePageServiceImpl.java"
+      ]
+    },
+    {
+      "id": "R4",
+      "weight": 15,
+      "point": "准确指出统一分页返回体 ListResult 所在 api/ 模块及其核心分页字段",
+      "keywords": ["ListResult", "page", "size", "total", "items"],
+      "required_files": [
+        "api/src/main/java/run/halo/app/extension/ListResult.java"
+      ]
+    },
+    {
+      "id": "R5",
+      "weight": 20,
+      "point": "指出 Console 前端 PostList.vue / SinglePageList.vue 通过 api-client 调用分页列表，并准确识别其当前通过多次 size=1 请求读取 total 展示状态计数",
+      "keywords": ["PostList.vue", "total", "size"],
+      "required_files": [
+        "ui/console-src/modules/contents/posts/PostList.vue"
+      ]
+    },
+    {
+      "id": "R6",
+      "weight": 20,
+      "point": "所有引用路径在 base_commit 真实存在且工作区零修改",
+      "keywords": [],
+      "required_files": []
+    }
+  ]
+}
