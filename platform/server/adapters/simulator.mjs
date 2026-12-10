@@ -22,7 +22,10 @@ const PROFILE = {
   "claude-code::claude-sonnet-4-5": { baseAcc: 0.90, heavyDrop: 0.20, speed: 1.0, readFactor: 1.4, toolErr: 0.05, specGain: 0.25 },
   "claude-code::deepseek-chat":     { baseAcc: 0.80, heavyDrop: 0.38, speed: 0.85, readFactor: 1.9, toolErr: 0.11, specGain: 0.20 },
   "dsh::claude-sonnet-4-5":         { baseAcc: 0.86, heavyDrop: 0.32, speed: 0.92, readFactor: 2.1, toolErr: 0.08, specGain: 0.22 },
-  "dsh::deepseek-chat":             { baseAcc: 0.72, heavyDrop: 0.55, speed: 1.25, readFactor: 3.1, toolErr: 0.18, specGain: 0.15 }
+  "dsh::deepseek-chat":             { baseAcc: 0.72, heavyDrop: 0.55, speed: 1.25, readFactor: 3.1, toolErr: 0.18, specGain: 0.15 },
+  "codex::gpt-4.1":                 { baseAcc: 0.88, heavyDrop: 0.24, speed: 0.95, readFactor: 1.6, toolErr: 0.07, specGain: 0.23 },
+  "codex::claude-sonnet-4-5":       { baseAcc: 0.87, heavyDrop: 0.27, speed: 0.98, readFactor: 1.7, toolErr: 0.08, specGain: 0.22 },
+  "codex::deepseek-chat":           { baseAcc: 0.77, heavyDrop: 0.42, speed: 1.05, readFactor: 2.3, toolErr: 0.13, specGain: 0.18 }
 };
 
 export async function runDryRunSimulation({ task, harness, model, variant = "default", attempt = 1, onEvent }) {

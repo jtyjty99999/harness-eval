@@ -3,65 +3,103 @@ import os from "node:os";
 import path from "node:path";
 import { runClaudeCode } from "../server/adapters/claude-code.mjs";
 import { runDsh } from "../server/adapters/dsh.mjs";
+import { runCodex } from "../server/adapters/codex.mjs";
 import { loadConfig } from "../server/store.mjs";
 
 const cfg = loadConfig();
 const ws = path.join(os.tmpdir(), "harness-smoke-ws");
 fs.mkdirSync(ws, { recursive: true });
 const prompt = "Do not use any tools. Reply with exactly one word: PONG";
+const requestedHarnesses = process.env.SMOKE_HARNESSES
+  ? new Set(process.env.SMOKE_HARNESSES.split(",").map((s) => s.trim()).filter(Boolean))
+  : new Set(["claude-code", "dsh", "codex"]);
+const harnessMap = new Map((cfg.harnesses || []).map((h) => [h.id, h]));
 
 const jobs = [];
 for (const modelCfg of cfg.models) {
-  jobs.push(async () => {
-    const t0 = Date.now();
-    const errors = [];
-    const res = await runClaudeCode({
-      prompt,
-      model: modelCfg.id,
-      workspaceDir: ws,
-      timeoutSec: 60,
-      envOverrides:
-        modelCfg.protocol === "anthropic-messages" && modelCfg.base_url
-          ? { ANTHROPIC_BASE_URL: modelCfg.base_url }
-          : {},
-      onEvent: (ev) => {
-        if (ev.type === "error") errors.push(ev.summary);
-      }
+  if (requestedHarnesses.has("claude-code") && modelCfg.protocol === "anthropic-messages") {
+    jobs.push(async () => {
+      const t0 = Date.now();
+      const errors = [];
+      const res = await runClaudeCode({
+        prompt,
+        model: modelCfg.id,
+        workspaceDir: ws,
+        timeoutSec: 60,
+        envOverrides:
+          modelCfg.protocol === "anthropic-messages" && modelCfg.base_url
+            ? { ANTHROPIC_BASE_URL: modelCfg.base_url }
+            : {},
+        onEvent: (ev) => {
+          if (ev.type === "error") errors.push(ev.summary);
+        }
+      });
+      return {
+        cell: `claude-code × ${modelCfg.id}`,
+        ok: res.exitCode === 0 && /pong/i.test(res.finalText),
+        exitCode: res.exitCode,
+        sec: ((Date.now() - t0) / 1000).toFixed(1),
+        text: res.finalText.trim().slice(0, 80),
+        usage: res.usage,
+        error: errors[0] || (res.exitCode !== 0 ? res.stderrText.trim().slice(0, 220) : "")
+      };
     });
-    return {
-      cell: `claude-code × ${modelCfg.id}`,
-      ok: res.exitCode === 0 && /pong/i.test(res.finalText),
-      exitCode: res.exitCode,
-      sec: ((Date.now() - t0) / 1000).toFixed(1),
-      text: res.finalText.trim().slice(0, 80),
-      usage: res.usage,
-      error: errors[0] || (res.exitCode !== 0 ? res.stderrText.trim().slice(0, 220) : "")
-    };
-  });
+  }
 
-  jobs.push(async () => {
-    const t0 = Date.now();
-    const errors = [];
-    const res = await runDsh({
-      prompt,
-      model: modelCfg.id,
-      modelConfig: modelCfg,
-      workspaceDir: ws,
-      timeoutSec: 60,
-      onEvent: (ev) => {
-        if (ev.type === "error") errors.push(ev.summary);
-      }
+  if (requestedHarnesses.has("dsh")) {
+    jobs.push(async () => {
+      const t0 = Date.now();
+      const errors = [];
+      const res = await runDsh({
+        prompt,
+        model: modelCfg.id,
+        modelConfig: modelCfg,
+        workspaceDir: ws,
+        timeoutSec: 60,
+        binary: harnessMap.get("dsh")?.binary || "dsh",
+        onEvent: (ev) => {
+          if (ev.type === "error") errors.push(ev.summary);
+        }
+      });
+      return {
+        cell: `dsh × ${modelCfg.id}`,
+        ok: res.exitCode === 0 && /pong/i.test(res.finalText),
+        exitCode: res.exitCode,
+        sec: ((Date.now() - t0) / 1000).toFixed(1),
+        text: res.finalText.trim().slice(0, 80),
+        usage: res.usage,
+        error: errors[0] || (res.exitCode !== 0 ? res.stderrText.trim().slice(0, 220) : "")
+      };
     });
-    return {
-      cell: `dsh × ${modelCfg.id}`,
-      ok: res.exitCode === 0 && /pong/i.test(res.finalText),
-      exitCode: res.exitCode,
-      sec: ((Date.now() - t0) / 1000).toFixed(1),
-      text: res.finalText.trim().slice(0, 80),
-      usage: res.usage,
-      error: errors[0] || (res.exitCode !== 0 ? res.stderrText.trim().slice(0, 220) : "")
-    };
-  });
+  }
+
+  if (requestedHarnesses.has("codex") && modelCfg.protocol !== "anthropic-messages") {
+    jobs.push(async () => {
+      const t0 = Date.now();
+      const errors = [];
+      const res = await runCodex({
+        prompt,
+        model: modelCfg.id,
+        modelConfig: modelCfg,
+        workspaceDir: ws,
+        timeoutSec: 60,
+        readOnly: true,
+        binary: harnessMap.get("codex")?.binary || "codex",
+        onEvent: (ev) => {
+          if (ev.type === "error") errors.push(ev.summary);
+        }
+      });
+      return {
+        cell: `codex × ${modelCfg.id}`,
+        ok: res.exitCode === 0 && /pong/i.test(res.finalText),
+        exitCode: res.exitCode,
+        sec: ((Date.now() - t0) / 1000).toFixed(1),
+        text: res.finalText.trim().slice(0, 80),
+        usage: res.usage,
+        error: errors[0] || (res.exitCode !== 0 ? res.stderrText.trim().slice(0, 220) : "")
+      };
+    });
+  }
 }
 
 const results = await Promise.all(jobs.map((fn) => fn()));

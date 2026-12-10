@@ -1,5 +1,17 @@
 {
+  "default_repo_id": "halo",
   "repo_local_path": "./repos/halo",
+  "repositories": [
+    {
+      "id": "halo",
+      "name": "halo-dev/halo",
+      "local_path": "./repos/halo",
+      "remote_url": "https://github.com/halo-dev/halo",
+      "default_branch": "main",
+      "stack": "Java 21 + Vue 3 / TypeScript",
+      "description": "Default Harbor v1.1 full-stack benchmark repository"
+    }
+  ],
   "java_home": "",
   "harnesses": [
     {
@@ -16,6 +28,14 @@
       "binary": "dsh",
       "description": "DeepSeek Harness CLI (@deepseek-ai/dsh)",
       "supported_models": ["deepseek-chat", "gpt-4.1"],
+      "env_overrides": {}
+    },
+    {
+      "id": "codex",
+      "name": "OpenAI Codex CLI (codex)",
+      "binary": "codex",
+      "description": "OpenAI Codex CLI (codex exec --json)",
+      "supported_models": ["gpt-4.1", "deepseek-chat"],
       "env_overrides": {}
     }
   ],

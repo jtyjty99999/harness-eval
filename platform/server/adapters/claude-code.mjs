@@ -56,6 +56,16 @@ export function parseClaudeStreamLine(line, workspaceDir) {
     }
   }
 
+  if (obj.type === "assistant" && obj.message?.usage) {
+    const u = obj.message.usage;
+    events.push({
+      type: "turn_usage",
+      input_tokens: u.input_tokens || 0,
+      cached_tokens: (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0),
+      output_tokens: u.output_tokens || 0
+    });
+  }
+
   if (obj.type === "user" && Array.isArray(obj.message?.content)) {
     for (const block of obj.message.content) {
       if (block.type === "tool_result" && block.is_error) {
@@ -89,24 +99,43 @@ export function parseClaudeStreamLine(line, workspaceDir) {
 }
 
 /**
+ * Build CLI arguments for Claude Code execution, enforcing cleanroom tool restrictions when enabled.
+ */
+export function buildClaudeCodeArgs({ prompt, model, strictCleanroom = true }) {
+  const args = [
+    "-p",
+    prompt,
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--permission-mode",
+    "acceptEdits",
+    "--allowedTools",
+    "Read,Glob,Grep,Edit,Write,Bash(./gradlew:*),Bash(pnpm:*),Bash(git status:*),Bash(git diff:*)"
+  ];
+  if (strictCleanroom !== false) {
+    args.push("--disallowedTools", "WebFetch,WebSearch");
+  }
+  if (model) {
+    args.push("--model", model);
+  }
+  return args;
+}
+
+/**
  * Execute a benchmark task using local Claude Code CLI (`claude -p --output-format stream-json`).
  */
-export function runClaudeCode({ prompt, model, workspaceDir, timeoutSec = 1200, envOverrides = {}, onEvent }) {
+export function runClaudeCode({
+  prompt,
+  model,
+  workspaceDir,
+  timeoutSec = 1200,
+  strictCleanroom = true,
+  envOverrides = {},
+  onEvent
+}) {
   return new Promise((resolve) => {
-    const args = [
-      "-p",
-      prompt,
-      "--output-format",
-      "stream-json",
-      "--verbose",
-      "--permission-mode",
-      "acceptEdits",
-      "--allowedTools",
-      "Read,Glob,Grep,Edit,Write,Bash(./gradlew:*),Bash(pnpm:*),Bash(git status:*),Bash(git diff:*)"
-    ];
-    if (model) {
-      args.push("--model", model);
-    }
+    const args = buildClaudeCodeArgs({ prompt, model, strictCleanroom });
 
     const startedAt = Date.now();
     const child = spawn("claude", args, {
@@ -118,8 +147,17 @@ export function runClaudeCode({ prompt, model, workspaceDir, timeoutSec = 1200, 
     let buffer = "";
     let finalText = "";
     let stderrText = "";
-    let usage = { input_tokens: 0, cached_tokens: 0, output_tokens: 0, cost_usd: null };
+    let finalUsage = { input_tokens: 0, cached_tokens: 0, output_tokens: 0, cost_usd: null };
+    let hasFinalUsage = false;
+    let turnUsage = { input_tokens: 0, cached_tokens: 0, output_tokens: 0, cost_usd: null };
     let timedOut = false;
+
+    const resolveEffectiveUsage = () => {
+      if (hasFinalUsage && (finalUsage.input_tokens > 0 || finalUsage.cached_tokens > 0 || finalUsage.output_tokens > 0)) {
+        return finalUsage;
+      }
+      return turnUsage;
+    };
 
     const timer = setTimeout(() => {
       timedOut = true;
@@ -133,12 +171,22 @@ export function runClaudeCode({ prompt, model, workspaceDir, timeoutSec = 1200, 
       for (const ev of parsedEvents) {
         if (ev.type === "final_answer") finalText = ev.text;
         if (ev.type === "assistant_text") finalText = ev.text;
+        if (ev.type === "turn_usage") {
+          turnUsage = {
+            input_tokens: turnUsage.input_tokens + (ev.input_tokens || 0),
+            cached_tokens: turnUsage.cached_tokens + (ev.cached_tokens || 0),
+            output_tokens: turnUsage.output_tokens + (ev.output_tokens || 0),
+            cost_usd: null
+          };
+          continue;
+        }
         if (ev.type === "usage") {
-          usage = {
-            input_tokens: usage.input_tokens + (ev.input_tokens || 0),
-            cached_tokens: usage.cached_tokens + (ev.cached_tokens || 0),
-            output_tokens: usage.output_tokens + (ev.output_tokens || 0),
-            cost_usd: ev.cost_usd ?? usage.cost_usd
+          hasFinalUsage = true;
+          finalUsage = {
+            input_tokens: finalUsage.input_tokens + (ev.input_tokens || 0),
+            cached_tokens: finalUsage.cached_tokens + (ev.cached_tokens || 0),
+            output_tokens: finalUsage.output_tokens + (ev.output_tokens || 0),
+            cost_usd: ev.cost_usd ?? finalUsage.cost_usd
           };
         }
         onEvent(ev);
@@ -168,20 +216,28 @@ export function runClaudeCode({ prompt, model, workspaceDir, timeoutSec = 1200, 
         wallTimeSec: (Date.now() - startedAt) / 1000,
         finalText,
         stderrText: `${stderrText}\n${err.message}`,
-        usage
+        usage: resolveEffectiveUsage()
       });
     });
 
     child.on("close", (code) => {
       clearTimeout(timer);
       if (buffer.trim()) flushLine(buffer.trim());
+      const effectiveUsage = resolveEffectiveUsage();
+      if (!hasFinalUsage && (effectiveUsage.input_tokens > 0 || effectiveUsage.output_tokens > 0)) {
+        onEvent({
+          type: "usage",
+          ...effectiveUsage,
+          source: "turn_usage_fallback"
+        });
+      }
       resolve({
         exitCode: code ?? 1,
         timedOut,
         wallTimeSec: (Date.now() - startedAt) / 1000,
         finalText,
         stderrText,
-        usage
+        usage: effectiveUsage
       });
     });
   });

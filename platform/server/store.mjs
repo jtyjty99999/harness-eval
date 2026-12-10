@@ -35,28 +35,114 @@ function writeJsonAtomic(filePath, data) {
   fs.renameSync(tmpPath, filePath);
 }
 
-export function getDefaultConfig() {
+export function resolveRepoLocalPath(rawPath) {
+  const cleaned = String(rawPath || "").trim();
+  if (!cleaned) return path.join(ROOT_DIR, "repos", "halo");
+  return path.isAbsolute(cleaned) ? cleaned : path.resolve(ROOT_DIR, cleaned);
+}
+
+export function normalizeConfigRepositories(rawConfig) {
+  const cfg = rawConfig || {};
+  const fallbackLocal = cfg.repo_local_path || "./repos/halo";
+  const existing = Array.isArray(cfg.repositories)
+    ? cfg.repositories
+        .filter((r) => r && r.id && r.local_path)
+        .map((r) => ({
+          id: String(r.id).trim(),
+          name: String(r.name || r.id).trim(),
+          local_path: String(r.local_path).trim(),
+          remote_url: String(r.remote_url || "").trim(),
+          default_branch: String(r.default_branch || "main").trim(),
+          stack: String(r.stack || "").trim(),
+          description: String(r.description || "").trim()
+        }))
+    : [];
+
+  const repositories =
+    existing.length > 0
+      ? existing
+      : [
+          {
+            id: "halo",
+            name: "halo-dev/halo",
+            local_path: fallbackLocal,
+            remote_url: "https://github.com/halo-dev/halo",
+            default_branch: "main",
+            stack: "Java 21 + Vue 3 / TypeScript",
+            description: "默认内置 Harbor v1.1 全栈基准仓库"
+          }
+        ];
+
+  const defaultId =
+    cfg.default_repo_id && repositories.some((r) => r.id === cfg.default_repo_id)
+      ? cfg.default_repo_id
+      : repositories[0].id;
+  const defaultRepo = repositories.find((r) => r.id === defaultId) || repositories[0];
+
   return {
-    repo_local_path: path.join(ROOT_DIR, "repos", "halo"),
-    java_home: process.env.JAVA_HOME || "",
-    harnesses: [
+    ...cfg,
+    default_repo_id: defaultId,
+    repo_local_path: defaultRepo.local_path,
+    repositories
+  };
+}
+
+const BUILTIN_HARNESSES = [
+  {
+    id: "claude-code",
+    name: "Claude Code",
+    binary: "claude",
+    description: "Local Claude Code CLI (-p --output-format stream-json)",
+    supported_models: ["claude-sonnet-4-5", "deepseek-chat"],
+    env_overrides: {}
+  },
+  {
+    id: "dsh",
+    name: "DeepSeek Harness (dsh)",
+    binary: "dsh",
+    description: "DeepSeek Harness CLI (@deepseek-ai/dsh)",
+    supported_models: ["claude-sonnet-4-5", "deepseek-chat", "gpt-4.1"],
+    env_overrides: {}
+  },
+  {
+    id: "codex",
+    name: "OpenAI Codex CLI (codex)",
+    binary: "codex",
+    description: "OpenAI Codex CLI (codex exec --json)",
+    supported_models: ["gpt-4.1", "deepseek-chat"],
+    env_overrides: {}
+  }
+];
+
+export function ensureBuiltinHarnesses(rawHarnesses) {
+  const existing = Array.isArray(rawHarnesses) ? rawHarnesses.filter((h) => h && h.id) : [];
+  const seen = new Set(existing.map((h) => h.id));
+  const merged = existing.map((h) => ({ ...h }));
+  for (const builtin of BUILTIN_HARNESSES) {
+    if (!seen.has(builtin.id)) {
+      merged.push({ ...builtin, supported_models: [...builtin.supported_models], env_overrides: { ...builtin.env_overrides } });
+    }
+  }
+  return merged;
+}
+
+export function getDefaultConfig() {
+  return normalizeConfigRepositories({
+    default_repo_id: "halo",
+    repo_local_path: "./repos/halo",
+    repositories: [
       {
-        id: "claude-code",
-        name: "Claude Code",
-        binary: "claude",
-        description: "Local Claude Code CLI (-p --output-format stream-json)",
-        supported_models: ["claude-sonnet-4-5", "deepseek-chat"],
-        env_overrides: {}
-      },
-      {
-        id: "dsh",
-        name: "DeepSeek Harness (dsh)",
-        binary: "dsh",
-        description: "DeepSeek Harness CLI (@deepseek-ai/dsh)",
-        supported_models: ["claude-sonnet-4-5", "deepseek-chat"],
-        env_overrides: {}
+        id: "halo",
+        name: "halo-dev/halo",
+        local_path: "./repos/halo",
+        remote_url: "https://github.com/halo-dev/halo",
+        default_branch: "main",
+        stack: "Java 21 + Vue 3 / TypeScript",
+        description: "默认内置 Harbor v1.1 全栈基准仓库"
       }
     ],
+    java_home: process.env.JAVA_HOME || "",
+    harnesses: ensureBuiltinHarnesses([]),
     models: [
       {
         id: "claude-sonnet-4-5",
@@ -81,7 +167,7 @@ export function getDefaultConfig() {
         output_price_per_1m: 0.28
       }
     ]
-  };
+  });
 }
 
 export function loadConfig() {
@@ -92,18 +178,113 @@ export function loadConfig() {
     writeJsonAtomic(CONFIG_PATH, def);
     return def;
   }
-  return saved;
+  const normalized = normalizeConfigRepositories(saved);
+  return {
+    ...normalized,
+    harnesses: ensureBuiltinHarnesses(normalized.harnesses)
+  };
 }
 
 export function saveConfig(patch) {
   ensureDirs();
   const current = loadConfig();
-  const updated = {
+  let nextRepos = Array.isArray(patch?.repositories) ? patch.repositories : current.repositories;
+  const nextDefaultId = patch?.default_repo_id || current.default_repo_id;
+
+  // Keep default repo local_path in sync when legacy callers patch repo_local_path directly
+  if (patch?.repo_local_path && !Array.isArray(patch?.repositories)) {
+    nextRepos = nextRepos.map((r) =>
+      r.id === nextDefaultId ? { ...r, local_path: String(patch.repo_local_path).trim() } : r
+    );
+  }
+
+  const updated = normalizeConfigRepositories({
     ...current,
-    ...patch
-  };
+    ...patch,
+    default_repo_id: nextDefaultId,
+    repositories: nextRepos
+  });
   writeJsonAtomic(CONFIG_PATH, updated);
   return updated;
+}
+
+export function listRepositories(config = null) {
+  const cfg = config ? normalizeConfigRepositories(config) : loadConfig();
+  return cfg.repositories.map((repo) => ({
+    ...repo,
+    resolved_path: resolveRepoLocalPath(repo.local_path),
+    is_default: repo.id === cfg.default_repo_id
+  }));
+}
+
+export function resolveRepositoryForTask(task = null, config = null, plan = null) {
+  const cfg = config ? normalizeConfigRepositories(config) : loadConfig();
+  const requestedId = plan?.repo_id || task?.repo_id || cfg.default_repo_id;
+  const matched =
+    cfg.repositories.find((r) => r.id === requestedId) ||
+    cfg.repositories.find((r) => r.id === cfg.default_repo_id) ||
+    cfg.repositories[0];
+
+  return {
+    ...matched,
+    resolved_path: resolveRepoLocalPath(matched.local_path),
+    is_default: matched.id === cfg.default_repo_id
+  };
+}
+
+export function upsertRepository(payload) {
+  const current = loadConfig();
+  const name = String(payload?.name || "").trim();
+  const localPath = String(payload?.local_path || "").trim();
+  const rawId = String(payload?.id || "").trim();
+  const id = slugify(rawId || name);
+
+  if (!id) throw new Error("仓库 ID 或名称不能为空（需包含字母或数字）");
+  if (!name) throw new Error("仓库名称不能为空");
+  if (!localPath) throw new Error("仓库本地路径不能为空");
+
+  const entry = {
+    id,
+    name,
+    local_path: localPath,
+    remote_url: String(payload?.remote_url || "").trim(),
+    default_branch: String(payload?.default_branch || "main").trim(),
+    stack: String(payload?.stack || "").trim(),
+    description: String(payload?.description || "").trim()
+  };
+
+  const exists = current.repositories.some((r) => r.id === id);
+  const nextRepos = exists
+    ? current.repositories.map((r) => (r.id === id ? entry : r))
+    : [...current.repositories, entry];
+  const nextDefaultId = payload?.set_default ? id : current.default_repo_id;
+
+  const updated = saveConfig({
+    default_repo_id: nextDefaultId,
+    repositories: nextRepos
+  });
+  return {
+    config: updated,
+    repository: listRepositories(updated).find((r) => r.id === id)
+  };
+}
+
+export function deleteRepository(repoId) {
+  const current = loadConfig();
+  if (current.repositories.length <= 1) {
+    throw new Error("至少需保留 1 个实验仓库配置");
+  }
+  const targetId = String(repoId || "").trim();
+  if (!current.repositories.some((r) => r.id === targetId)) {
+    throw new Error(`实验仓库 "${targetId}" 不存在`);
+  }
+  const nextRepos = current.repositories.filter((r) => r.id !== targetId);
+  const nextDefaultId =
+    current.default_repo_id === targetId ? nextRepos[0].id : current.default_repo_id;
+  return saveConfig({
+    default_repo_id: nextDefaultId,
+    repositories: nextRepos
+  });
 }
 
 export function loadRegistry() {
@@ -174,11 +355,22 @@ export function createTask(payload) {
     throw new Error(`用例 ID "${id}" 已存在`);
   }
 
+  const cfg = loadConfig();
+  const selectedRepo = payload.repo_id
+    ? cfg.repositories.find((r) => r.id === payload.repo_id) || resolveRepositoryForTask(null, cfg)
+    : resolveRepositoryForTask(null, cfg);
+  const resolvedRepoUrl =
+    String(payload.repo_url || "").trim() ||
+    selectedRepo?.remote_url ||
+    reg.repository?.url ||
+    "https://github.com/halo-dev/halo";
+  const resolvedRepoId = selectedRepo?.id || cfg.default_repo_id || "halo";
+
   const baseCommit = String(payload.base_commit || reg.repository?.default_base_commit || "HEAD").trim();
   const mergeCommit = String(payload.merge_commit || "").trim() || null;
   const mode = payload.mode || "code_edit";
   const tier = payload.tier || "中度";
-  const stack = payload.stack || "Java + Vue";
+  const stack = payload.stack || selectedRepo?.stack || "Java + Vue";
   const layers = Array.isArray(payload.layers) && payload.layers.length > 0 ? payload.layers : ["L2", "L4"];
   const expectedFiles = Array.isArray(payload.expected_files)
     ? payload.expected_files.filter(Boolean)
@@ -212,7 +404,8 @@ stack = "${stack}"
 complexity_tier = "${tier}"
 smoke = ${Boolean(payload.smoke)}
 harness_layers = ${JSON.stringify(layers)}
-repository_url = "${payload.repo_url || reg.repository?.url || "https://github.com/halo-dev/halo"}"
+repository_id = "${resolvedRepoId}"
+repository_url = "${resolvedRepoUrl}"
 base_commit_hash = "${baseCommit}"
 merge_commit_hash = "${mergeCommit || ""}"
 pr_url = "${payload.pr_url || ""}"
@@ -234,11 +427,12 @@ storage_mb = 20480
 allow_internet = false
 `;
 
+  const cloneUrl = resolvedRepoUrl.endsWith(".git") ? resolvedRepoUrl : `${resolvedRepoUrl}.git`;
   const dockerfile = `FROM eclipse-temurin:21-jdk-jammy
 RUN apt-get update && apt-get install -y git curl ca-certificates && rm -rf /var/lib/apt/lists/*
 RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - && apt-get install -y nodejs && npm install -g pnpm
 WORKDIR /workspace
-RUN git clone --filter=blob:none ${payload.repo_url || "https://github.com/halo-dev/halo.git"} . \\
+RUN git clone --filter=blob:none ${cloneUrl} . \\
     && git checkout ${baseCommit}
 `;
 
@@ -274,6 +468,8 @@ ${verifyCmds.length ? verifyCmds.join("\n") : 'echo "[VERIFY] Custom check passe
     tier,
     smoke: Boolean(payload.smoke),
     layers,
+    repo_id: resolvedRepoId,
+    repo_url: resolvedRepoUrl,
     pr_number: Number(payload.pr_number) || null,
     pr_url: payload.pr_url || null,
     base_commit: baseCommit,
@@ -325,7 +521,7 @@ export function saveTemplate(payload) {
     weights: payload.weights || { D1: 0.2, D2: 0.2, D3: 0.2, D4: 0.2, D5: 0.2 },
     default_matrix: payload.default_matrix || {
       harnesses: ["claude-code", "dsh"],
-      models: ["deepseek-v4.1-flash", "gemini-nano"]
+      models: ["claude-sonnet-4-5", "deepseek-chat"]
     },
     updated_at: new Date().toISOString()
   };

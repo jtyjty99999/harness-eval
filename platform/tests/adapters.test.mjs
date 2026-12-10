@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { parseClaudeStreamLine } from "../server/adapters/claude-code.mjs";
 import { parseDshStreamLine, buildDshModelPatchYaml } from "../server/adapters/dsh.mjs";
+import { buildCodexArgs, parseCodexStreamLine, resolveCodexWireApi } from "../server/adapters/codex.mjs";
 
 test("parseClaudeStreamLine maps tool_use, compaction, and result usage events", () => {
   const ws = "/tmp/halo";
@@ -135,4 +136,140 @@ test("buildDshModelPatchYaml generates valid Cordis patch overlays for Anthropic
   assert.ok(gemYaml.includes("api: openai-completions"));
   assert.ok(gemYaml.includes('baseURL: "https://gateway.example.com/v1"'));
   assert.ok(gemYaml.includes('model: "gpt-4.1"'));
+});
+
+test("buildCodexArgs enforces sandbox, strictCleanroom, and custom gateway TOML overrides", () => {
+  assert.equal(resolveCodexWireApi({ protocol: "openai-responses" }), "responses");
+  assert.equal(resolveCodexWireApi({ protocol: "openai-chat-completions" }), "chat");
+  assert.equal(resolveCodexWireApi({ wire_api: "responses" }), "responses");
+
+  const strictArgs = buildCodexArgs({
+    model: "gpt-4.1",
+    modelConfig: {
+      protocol: "openai-chat-completions",
+      base_url: "https://gateway.example.com/v1/",
+      api_key_env: "CUSTOM_OPENAI_KEY",
+      reasoning_effort: "medium"
+    },
+    workspaceDir: "/tmp/halo",
+    strictCleanroom: true,
+    readOnly: true
+  });
+  assert.equal(strictArgs[0], "exec");
+  assert.ok(strictArgs.includes("--json"));
+  assert.ok(strictArgs.includes("--skip-git-repo-check"));
+  assert.ok(strictArgs.includes("read-only"));
+  assert.ok(strictArgs.includes("sandbox_workspace_write.network_access=false"));
+  assert.ok(strictArgs.includes('web_search="disabled"'));
+  assert.ok(strictArgs.includes("features.web_search_request=false"));
+  assert.ok(strictArgs.includes('model_reasoning_effort="medium"'));
+  assert.ok(strictArgs.includes('model_provider="eval_gateway"'));
+  assert.ok(strictArgs.includes('model_providers.eval_gateway.base_url="https://gateway.example.com/v1"'));
+  assert.ok(strictArgs.includes('model_providers.eval_gateway.env_key="CUSTOM_OPENAI_KEY"'));
+  assert.ok(strictArgs.includes('model_providers.eval_gateway.wire_api="chat"'));
+  assert.equal(strictArgs[strictArgs.length - 1], "-");
+
+  const defaultOpenAiArgs = buildCodexArgs({
+    model: "o4-mini",
+    modelConfig: {
+      protocol: "openai-responses",
+      base_url: "https://api.openai.com/v1",
+      api_key_env: "OPENAI_API_KEY"
+    },
+    workspaceDir: "/tmp/halo",
+    strictCleanroom: false,
+    readOnly: false
+  });
+  assert.ok(defaultOpenAiArgs.includes("workspace-write"));
+  assert.ok(!defaultOpenAiArgs.includes("sandbox_workspace_write.network_access=false"));
+  assert.ok(!defaultOpenAiArgs.includes('model_provider="eval_gateway"'));
+});
+
+test("parseCodexStreamLine maps codex exec JSONL events into unified telemetry", () => {
+  const ws = "/tmp/halo";
+
+  const startEvs = parseCodexStreamLine(JSON.stringify({ type: "thread.started", thread_id: "thr_123" }), ws);
+  assert.equal(startEvs[0].type, "system");
+  assert.ok(startEvs[0].summary.includes("thr_123"));
+
+  const msgEvs = parseCodexStreamLine(
+    JSON.stringify({ type: "item.completed", item: { type: "agent_message", text: "Fixed the bug." } }),
+    ws
+  );
+  assert.deepEqual(msgEvs, [{ type: "assistant_text", text: "Fixed the bug." }]);
+
+  const readCmdEvs = parseCodexStreamLine(
+    JSON.stringify({
+      type: "item.completed",
+      item: {
+        type: "command_execution",
+        command: "cat application/src/main/java/run/halo/app/Main.java",
+        exit_code: 0,
+        status: "completed"
+      }
+    }),
+    ws
+  );
+  assert.ok(readCmdEvs.some((e) => e.type === "tool_call" && e.tool === "shell"));
+  assert.ok(readCmdEvs.some((e) => e.type === "command"));
+  assert.ok(readCmdEvs.some((e) => e.type === "file_read" && e.path === "application/src/main/java/run/halo/app/Main.java"));
+
+  const failedTestEvs = parseCodexStreamLine(
+    JSON.stringify({
+      type: "item.completed",
+      item: {
+        type: "command_execution",
+        command: "./gradlew :application:test",
+        exit_code: 1,
+        status: "failed",
+        aggregated_output: "AssertionError"
+      }
+    }),
+    ws
+  );
+  assert.ok(failedTestEvs.some((e) => e.type === "test_run"));
+  assert.ok(failedTestEvs.some((e) => e.type === "tool_error" && e.summary.includes("AssertionError")));
+
+  const patchEvs = parseCodexStreamLine(
+    JSON.stringify({
+      type: "item.completed",
+      item: {
+        type: "file_change",
+        status: "completed",
+        changes: [{ path: "/tmp/halo/ui/src/Badge.vue", kind: "update" }]
+      }
+    }),
+    ws
+  );
+  assert.ok(patchEvs.some((e) => e.type === "tool_call" && e.tool === "apply_patch" && e.path === "ui/src/Badge.vue"));
+  assert.ok(patchEvs.some((e) => e.type === "file_edit" && e.path === "ui/src/Badge.vue"));
+
+  const webSearchEvs = parseCodexStreamLine(
+    JSON.stringify({
+      type: "item.completed",
+      item: { type: "web_search", query: "halo-dev/halo PR 10786" }
+    }),
+    ws
+  );
+  assert.ok(webSearchEvs.some((e) => e.type === "tool_call" && e.tool === "WebSearch"));
+
+  const usageEvs = parseCodexStreamLine(
+    JSON.stringify({
+      type: "turn.completed",
+      usage: { input_tokens: 10000, cached_input_tokens: 7500, output_tokens: 400 }
+    }),
+    ws
+  );
+  assert.equal(usageEvs[0].type, "usage");
+  assert.equal(usageEvs[0].input_tokens, 10000);
+  assert.equal(usageEvs[0].cached_tokens, 7500);
+  assert.equal(usageEvs[0].output_tokens, 400);
+  assert.equal(usageEvs[0].input_includes_cached, true);
+
+  const failEvs = parseCodexStreamLine(
+    JSON.stringify({ type: "turn.failed", error: { message: "rate_limit_exceeded" } }),
+    ws
+  );
+  assert.equal(failEvs[0].type, "error");
+  assert.ok(failEvs[0].summary.includes("rate_limit_exceeded"));
 });

@@ -180,14 +180,28 @@ export function renderStandaloneReportHtml(report) {
   const comboSummaryRows = combos
     .map(
       (c, idx) => `<tr>
-        <td><span class="dot" style="background:${SERIES_COLORS_LIGHT[idx % 4]}"></span><strong>${escapeHtml(c.label)}</strong></td>
-        <td class="num">${c.passed_runs}/${c.completed_runs} (${Math.round(c.pass_rate * 100)}%)</td>
-        <td class="num"><strong>${c.avg_score}</strong></td>
+        <td><span class="dot" style="background:${SERIES_COLORS_LIGHT[idx % 4]}"></span><strong>${escapeHtml(c.label)}</strong>${
+          c.leaked_runs > 0 ? ` <span class="badge fail">泄漏 ${c.leaked_runs}</span>` : ""
+        }</td>
+        <td class="num">${c.passed_runs}/${c.completed_runs} (${Math.round(c.pass_rate * 100)}%)${
+          c.surface_passed_runs != null && c.surface_passed_runs !== c.passed_runs
+            ? `<div class="sub">表面 ${c.surface_passed_runs}/${c.completed_runs}</div>`
+            : ""
+        }</td>
+        <td class="num"><strong>${c.avg_score}</strong>${
+          c.surface_avg_score != null && c.surface_avg_score !== c.avg_score
+            ? `<div class="sub">表面 ${c.surface_avg_score}</div>`
+            : ""
+        }</td>
         <td class="num">${c.decay_slope_pp != null ? `${c.decay_slope_pp > 0 ? "+" : ""}${c.decay_slope_pp} pp` : "—"}</td>
         <td class="num">${c.total_wall_time_sec}s</td>
         <td class="num">${c.total_tool_calls}</td>
         <td class="num">${(c.total_tokens / 1_000_000).toFixed(2)}M (${Math.round(c.cache_hit_rate * 100)}% cache)</td>
-        <td class="num">$${c.total_cost_usd.toFixed(4)}</td>
+        <td class="num">$${c.total_cost_usd.toFixed(4)}${
+          c.total_reported_cost_usd != null
+            ? `<div class="sub">CLI $${c.total_reported_cost_usd.toFixed(2)}</div>`
+            : ""
+        }</td>
         <td class="num">${c.spec_delta_pp != null ? `${c.spec_delta_pp >= 0 ? "+" : ""}${c.spec_delta_pp} pp` : "—"}</td>
       </tr>`
     )
@@ -309,7 +323,7 @@ export function renderStandaloneReportHtml(report) {
     <span class="mode-pill">${modeLabel}</span>
     <span>模板：${escapeHtml(report.template_name || report.template_id)}</span>
     <span>完成进度：${report.completed_runs}/${report.total_runs} Runs</span>
-    <span>基准仓库：halo-dev/halo（标准 v1.1 / Harbor v1.1）</span>
+    <span>实验仓库：${escapeHtml(report.repo_name || "halo-dev/halo")}（标准 v1.1 / Harbor v1.1）</span>
     <span>导出时间：${new Date().toISOString()}</span>
   </div>
 

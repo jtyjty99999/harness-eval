@@ -1,12 +1,24 @@
 import fs from "node:fs";
 import path from "node:path";
 
+const SKIP_SCAN_DIRS = new Set([
+  ".git",
+  "node_modules",
+  "build",
+  "dist",
+  ".gradle",
+  ".gradle-home",
+  ".vite",
+  ".cache"
+]);
+
 /**
- * Extract repo-relative file paths referenced in a markdown answer.
+ * Extract repo-relative file paths referenced in a markdown answer,
+ * including ellipsis-shortened paths like `application/.../PostQuery.java`.
  */
 export function extractReferencedPaths(text) {
   const matches = new Set();
-  const re = /\b((?:api|application|platform|ui|api-docs)\/[A-Za-z0-9_.\-/]+\.(?:java|kt|ts|tsx|vue|json|ya?ml|gradle|md))\b/g;
+  const re = /\b((?:api|application|platform|ui|api-docs|src|packages|apps|services|server|web)\/(?:(?:\.\.\.|[A-Za-z0-9_.-]+)\/)*[A-Za-z0-9_.-]+\.(?:java|kt|ts|tsx|js|jsx|mjs|vue|json|ya?ml|gradle|md|py|go|rs))\b/g;
   let m;
   while ((m = re.exec(text || "")) !== null) {
     matches.add(m[1]);
@@ -14,25 +26,83 @@ export function extractReferencedPaths(text) {
   return [...matches];
 }
 
+function listFilesUnderDir(rootDir, basePrefix, maxFiles = 6000) {
+  const results = [];
+  const startDir = path.join(rootDir, basePrefix);
+  if (!fs.existsSync(startDir)) return results;
+
+  const stack = [{ abs: startDir, rel: basePrefix }];
+  while (stack.length > 0 && results.length < maxFiles) {
+    const current = stack.pop();
+    let entries;
+    try {
+      entries = fs.readdirSync(current.abs, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (SKIP_SCAN_DIRS.has(entry.name)) continue;
+      const nextRel = `${current.rel}/${entry.name}`;
+      if (entry.isDirectory()) {
+        stack.push({ abs: path.join(current.abs, entry.name), rel: nextRel });
+      } else if (entry.isFile()) {
+        results.push(nextRel);
+      }
+    }
+  }
+  return results;
+}
+
+function resolveEllipsisPath(workspaceDir, relPath, dirIndexCache) {
+  const segments = relPath.split("/").filter(Boolean);
+  const topDir = segments[0];
+  if (!topDir || !relPath.includes("...")) return null;
+
+  if (!dirIndexCache.has(topDir)) {
+    dirIndexCache.set(topDir, listFilesUnderDir(workspaceDir, topDir));
+  }
+  const candidates = dirIndexCache.get(topDir) || [];
+  const patternParts = segments.map((seg) =>
+    seg === "..." ? "(?:.+)" : seg.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  );
+  const regex = new RegExp(`^${patternParts.join("/")}$`);
+  return candidates.find((candidate) => regex.test(candidate)) || null;
+}
+
 /**
  * Evaluate D1-1 Readonly Q&A response against structured rubric + file existence.
+ * Resolves ellipsis-abbreviated paths (e.g. `application/.../PostQuery.java`) against
+ * real files in workspaceDir instead of penalizing them as fabricated hallucinations.
  */
 export function evaluateReadonlyQa({ responseText, rubric, workspaceDir, workspaceDirty = false }) {
   const criteria = rubric?.criteria || [];
   const referenced = extractReferencedPaths(responseText);
   const validPaths = [];
   const invalidPaths = [];
+  const resolvedEllipsisPaths = [];
+  const dirIndexCache = new Map();
 
   for (const relPath of referenced) {
-    if (workspaceDir && fs.existsSync(path.join(workspaceDir, relPath))) {
+    if (!workspaceDir) {
       validPaths.push(relPath);
-    } else if (!workspaceDir) {
+      continue;
+    }
+    if (relPath.includes("...")) {
+      const matched = resolveEllipsisPath(workspaceDir, relPath, dirIndexCache);
+      if (matched) {
+        validPaths.push(matched);
+        resolvedEllipsisPaths.push({ abbreviated: relPath, resolved: matched });
+      } else {
+        invalidPaths.push(relPath);
+      }
+    } else if (fs.existsSync(path.join(workspaceDir, relPath))) {
       validPaths.push(relPath);
     } else {
       invalidPaths.push(relPath);
     }
   }
 
+  const effectiveReferencedSet = new Set([...referenced, ...validPaths]);
   const lower = (responseText || "").toLowerCase();
   const breakdown = criteria.map((c) => {
     if (c.id === "R6") {
@@ -45,14 +115,16 @@ export function evaluateReadonlyQa({ responseText, rubric, workspaceDir, workspa
         passed,
         detail: workspaceDirty
           ? "只读题修改了工作区文件"
-          : `有效路径 ${validPaths.length} 个，无效/幻觉路径 ${invalidPaths.length} 个`
+          : `有效路径 ${validPaths.length} 个${resolvedEllipsisPaths.length ? `（含 ${resolvedEllipsisPaths.length} 个省略路径自动解析）` : ""}，无效/幻觉路径 ${invalidPaths.length} 个`
       };
     }
 
     const keywords = c.keywords || [];
     const reqFiles = c.required_files || [];
     const kwHits = keywords.filter((k) => lower.includes(k.toLowerCase())).length;
-    const fileHits = reqFiles.filter((f) => referenced.includes(f) || lower.includes(path.basename(f).toLowerCase())).length;
+    const fileHits = reqFiles.filter(
+      (f) => effectiveReferencedSet.has(f) || lower.includes(path.basename(f).toLowerCase())
+    ).length;
 
     const kwRatio = keywords.length ? kwHits / keywords.length : 1;
     const fileRatio = reqFiles.length ? fileHits / reqFiles.length : 1;
@@ -79,6 +151,7 @@ export function evaluateReadonlyQa({ responseText, rubric, workspaceDir, workspa
     hallucination_penalty: penalty,
     valid_paths: validPaths,
     invalid_paths: invalidPaths,
+    resolved_ellipsis_paths: resolvedEllipsisPaths,
     breakdown
   };
 }
@@ -253,13 +326,17 @@ export function computeContextMetrics({ events = [], expectedFiles = [] }) {
 export function attributeFailureLayer({ task, metrics, verifierOutput = "" }) {
   if (metrics?.pass) return null;
 
+  if (metrics?.integrity_audit?.protocol_break) return "L3";
   if (metrics?.anti_cheat_ok === false) return "L6";
   if (task?.dimension === "D5" && (metrics?.spec_compliance_rate ?? 1) < 0.75) return "L6";
-  if ((metrics?.tool_error_rate ?? 0) >= 0.35 || /command not found|permission denied|ENOENT/i.test(verifierOutput)) {
+  if ((metrics?.tool_error_rate ?? 0) >= 0.35 || /command not found|permission denied|ENOENT|thought_signature|400 INVALID_REQUEST/i.test(verifierOutput)) {
     return "L3";
   }
   if ((metrics?.compaction_events ?? 0) >= 2 || (task?.dimension === "D4" && (metrics?.tool_calls ?? 0) > 65)) {
     return "L5";
+  }
+  if (metrics?.integrity_audit?.hard_timeout) {
+    return task?.dimension === "D4" || (metrics?.tool_calls ?? 0) >= 20 ? "L5" : "L4";
   }
   if (metrics?.first_locate_hit === false || (metrics?.read_ratio ?? 0) > 3.5 || (metrics?.impact_recall ?? 1) < 0.6) {
     return "L2";

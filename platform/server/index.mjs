@@ -6,6 +6,10 @@ import { URL, pathToFileURL } from "node:url";
 import {
   loadConfig,
   saveConfig,
+  listRepositories,
+  upsertRepository,
+  deleteRepository,
+  resolveRepoLocalPath,
   loadRegistry,
   listTasks,
   getTask,
@@ -21,11 +25,12 @@ import {
   updateRunAttribution,
   saveAttachedPlanAnalysis
 } from "./store.mjs";
-import { checkEnvironmentHealth } from "./adapters/env-check.mjs";
+import { checkEnvironmentHealth, inspectGitRepository } from "./adapters/env-check.mjs";
 import { createPlan, startPlanExecution, cancelPlanExecution, subscribeSse } from "./runner.mjs";
 import { renderStandaloneReportHtml } from "./report-html.mjs";
 import { validateAttachedMarkdown } from "./analysis.mjs";
 import { buildFullPlanReport, persistPlanReportFiles } from "./report-service.mjs";
+import { runPlanPreflight } from "./preflight.mjs";
 
 const WEB_DIR = path.resolve(import.meta.dirname, "..", "web");
 const STANDARD_DOC_PATH = path.resolve(import.meta.dirname, "..", "..", "harness-benchmark-standard.html");
@@ -123,7 +128,56 @@ export function createServer() {
       }
       if (method === "GET" && pathname === "/api/env-check") {
         const cfg = loadConfig();
-        return sendJson(res, 200, { ok: true, data: checkEnvironmentHealth(cfg.repo_local_path, cfg.java_home) });
+        return sendJson(res, 200, { ok: true, data: checkEnvironmentHealth(cfg, cfg.java_home) });
+      }
+
+      // Experiment Repositories CRUD & Git Inspect
+      if (method === "GET" && pathname === "/api/repositories") {
+        const cfg = loadConfig();
+        const health = checkEnvironmentHealth(cfg, cfg.java_home);
+        return sendJson(res, 200, {
+          ok: true,
+          data: {
+            default_repo_id: cfg.default_repo_id,
+            repositories: health.repositories
+          }
+        });
+      }
+      if (method === "POST" && pathname === "/api/repositories") {
+        const body = await readBody(req);
+        const { config: updatedCfg, repository } = upsertRepository(body);
+        const inspected = inspectGitRepository(repository.resolved_path);
+        return sendJson(res, 201, {
+          ok: true,
+          data: {
+            default_repo_id: updatedCfg.default_repo_id,
+            repository: { ...repository, ...inspected, path: repository.local_path }
+          }
+        });
+      }
+      if (method === "POST" && pathname === "/api/repositories/inspect") {
+        const body = await readBody(req);
+        const rawPath = String(body.local_path || "").trim();
+        const resolved = rawPath ? resolveRepoLocalPath(rawPath) : "";
+        const inspected = inspectGitRepository(resolved, {
+          baseCommit: String(body.base_commit || "").trim()
+        });
+        return sendJson(res, 200, {
+          ok: true,
+          data: { ...inspected, path: rawPath }
+        });
+      }
+      const repoDelMatch = pathname.match(/^\/api\/repositories\/([^/]+)$/);
+      if (method === "DELETE" && repoDelMatch) {
+        const repoId = decodeURIComponent(repoDelMatch[1]);
+        const updated = deleteRepository(repoId);
+        return sendJson(res, 200, {
+          ok: true,
+          data: {
+            default_repo_id: updated.default_repo_id,
+            repositories: listRepositories(updated)
+          }
+        });
       }
 
       // Standard & Tasks (Step 1)
@@ -156,6 +210,11 @@ export function createServer() {
       }
 
       // Plans (Step 3)
+      if (method === "POST" && pathname === "/api/plans/preflight") {
+        const body = await readBody(req);
+        const result = runPlanPreflight(body || {});
+        return sendJson(res, 200, { ok: true, data: result });
+      }
       if (method === "GET" && pathname === "/api/plans") {
         return sendJson(res, 200, { ok: true, data: listPlans() });
       }

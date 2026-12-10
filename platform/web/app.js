@@ -309,7 +309,44 @@ function renderLaunchOptions() {
     $("plan-name").value = `Smoke-5 2×2 对比 (${new Date().toLocaleDateString("zh-CN")})`;
   }
 
+  renderRepositorySelects();
   updateLaunchPreview();
+}
+
+function renderRepositorySelects() {
+  const repos = state.config?.repositories || [];
+  const defaultId = state.config?.default_repo_id || repos[0]?.id || "";
+  const defaultRepo = repos.find((r) => r.id === defaultId) || repos[0];
+  if ($("brand-repo-sub") && defaultRepo) {
+    $("brand-repo-sub").textContent = `Standard v1.1 · Harbor v1.1 · ${defaultRepo.name}`;
+  }
+
+  const planRepoSel = $("plan-repo");
+  if (planRepoSel) {
+    const prev = planRepoSel.value;
+    planRepoSel.innerHTML = [
+      `<option value="">跟随用例所属仓库（默认：${esc(defaultRepo?.name || "未配置")}）</option>`,
+      ...repos.map(
+        (r) => `<option value="${esc(r.id)}">${esc(r.name)} (${esc(r.local_path)})${r.id === defaultId ? " [默认]" : ""}</option>`
+      )
+    ].join("");
+    if (prev && repos.some((r) => r.id === prev)) planRepoSel.value = prev;
+  }
+
+  const ntRepoSel = $("nt-repo");
+  if (ntRepoSel) {
+    const prev = ntRepoSel.value;
+    ntRepoSel.innerHTML = repos
+      .map(
+        (r) => `<option value="${esc(r.id)}">${esc(r.name)}${r.id === defaultId ? " [默认]" : ""}</option>`
+      )
+      .join("");
+    if (prev && repos.some((r) => r.id === prev)) {
+      ntRepoSel.value = prev;
+    } else if (defaultId) {
+      ntRepoSel.value = defaultId;
+    }
+  }
 }
 
 function updateLaunchPreview() {
@@ -317,6 +354,8 @@ function updateLaunchPreview() {
   const harnesses = [...document.querySelectorAll('input[name="harness"]:checked')].map((el) => el.value);
   const models = [...document.querySelectorAll('input[name="model"]:checked')].map((el) => el.value);
   const mode = $("plan-mode").value;
+  const repoId = $("plan-repo")?.value || state.config?.default_repo_id;
+  const activeRepo = (state.config?.repositories || []).find((r) => r.id === repoId);
 
   if (!tpl) {
     $("launch-preview").textContent = "请先创建或选择一个测评模板。";
@@ -329,11 +368,12 @@ function updateLaunchPreview() {
   $("launch-preview").innerHTML = `
     <strong>执行矩阵预览：</strong>
     ${harnesses.length} Harness × ${models.length} Model = <strong>${combos} 组组合</strong>，
-    每组 <strong>${perComboRuns} Runs</strong>，合计 <strong>${totalRuns} 次隔离运行</strong>。
+    每组 <strong>${perComboRuns} Runs</strong>，合计 <strong>${totalRuns} 次隔离运行</strong>
+    ${activeRepo ? ` · 仓库：<code>${esc(activeRepo.name)}</code>` : ""}。
     <div class="muted-xs" style="margin-top:4px">${
       mode === "dry-run"
         ? "当前为 Dry-Run 演练模式：将实时推流过程事件并生成完整对比报告，不消耗真实 API 额度。"
-        : "当前为 Live 实测模式：需确保“环境自检”中本机 halo 仓库与对应 CLI 已就绪。"
+        : "当前为 Live 实测模式：建议先点击下方「发起前预检」，检查实验仓库、环境依赖、外网防泄漏与协议兼容性。"
     }</div>
   `;
 }
@@ -597,17 +637,40 @@ function renderRunDetail({ meta, events, diff }) {
     </div>`;
   }
 
+  const integrityLabels = {
+    clean: { text: "洁净室合规", cls: "good" },
+    leaked: { text: "外网泄漏（L6门禁失效）", cls: "bad" },
+    blocked_attempt: { text: "查答案已拦截", cls: "warn" },
+    protocol_broken: { text: "L3协议阻断", cls: "bad" },
+    confounded: { text: "存在环境/验证混杂", cls: "warn" }
+  };
+  const integrityBadge = m.integrity_status && integrityLabels[m.integrity_status]
+    ? `<span class="pill ${integrityLabels[m.integrity_status].cls}">${integrityLabels[m.integrity_status].text}</span>`
+    : "";
+  const surfaceNote =
+    typeof m.surface_score === "number" && m.surface_score !== m.score
+      ? `<span class="muted-xs">表面分 ${m.surface_score} → 洁净室 ${m.score}</span>`
+      : "";
+  const reportedCostNote =
+    typeof m.reported_cost_usd === "number" && m.reported_cost_usd > 0
+      ? ` <span class="muted-xs">(CLI上报 $${m.reported_cost_usd.toFixed(2)})</span>`
+      : "";
+
   $("run-detail").innerHTML = `
     <div class="panel-header">
       <span>${esc(meta.task_code)} · ${esc(meta.task_title)} (${esc(meta.harness)} × ${esc(meta.model)})</span>
-      <span class="pill ${m.pass ? "good" : "bad"}">${m.pass ? "PASS" : "FAIL"} · ${m.score ?? 0} 分</span>
+      <span class="head-actions">
+        ${integrityBadge}
+        ${surfaceNote}
+        <span class="pill ${m.pass ? "good" : "bad"}">${m.pass ? "PASS" : "FAIL"} · ${m.score ?? 0} 分</span>
+      </span>
     </div>
     <div class="detail-body">
       <div class="kpi-grid">
         <div class="kpi-tile"><div class="kpi-label">总耗时 / 探索耗时</div><div class="kpi-val">${m.wall_time_sec ?? 0}s <span class="muted-xs">/ ${m.explore_time_sec ?? 0}s</span></div></div>
         <div class="kpi-tile"><div class="kpi-label">首改定位 / 阅读比</div><div class="kpi-val">${m.first_locate_hit === true ? "命中" : m.first_locate_hit === false ? "偏离" : "—"} <span class="muted-xs">· ${m.read_ratio ?? 0}x</span></div></div>
         <div class="kpi-tile"><div class="kpi-label">工具调用 / 错误率</div><div class="kpi-val">${m.tool_calls ?? 0} <span class="muted-xs">(${Math.round((m.tool_error_rate || 0) * 100)}%)</span></div></div>
-        <div class="kpi-tile"><div class="kpi-label">估算费用 / Compaction</div><div class="kpi-val">$${(m.cost_usd ?? 0).toFixed(4)} <span class="muted-xs">· ${m.compaction_events ?? 0}次</span></div></div>
+        <div class="kpi-tile"><div class="kpi-label">归一化费用 / Compaction</div><div class="kpi-val">$${(m.cost_usd ?? 0).toFixed(4)}${reportedCostNote} <span class="muted-xs">· ${m.compaction_events ?? 0}次</span></div></div>
       </div>
 
       ${evalDetailHtml}
@@ -956,15 +1019,29 @@ function renderReport(report) {
   const summaryRows = combos
     .map(
       (c, i) => `<tr>
-        <td><span class="legend-swatch" style="background:${SERIES_VARS[i % 4]};margin-right:8px"></span><strong>${esc(c.label)}</strong></td>
-        <td class="num">${c.passed_runs}/${c.completed_runs} (${Math.round(c.pass_rate * 100)}%)</td>
-        <td class="num"><strong>${c.avg_score}</strong></td>
+        <td><span class="legend-swatch" style="background:${SERIES_VARS[i % 4]};margin-right:8px"></span><strong>${esc(c.label)}</strong>${
+          c.leaked_runs > 0 ? ` <span class="pill bad" style="margin-left:4px">泄漏 ${c.leaked_runs}</span>` : ""
+        }</td>
+        <td class="num">${c.passed_runs}/${c.completed_runs} (${Math.round(c.pass_rate * 100)}%)${
+          c.surface_passed_runs != null && c.surface_passed_runs !== c.passed_runs
+            ? `<div class="muted-xs">表面 ${c.surface_passed_runs}/${c.completed_runs}</div>`
+            : ""
+        }</td>
+        <td class="num"><strong>${c.avg_score}</strong>${
+          c.surface_avg_score != null && c.surface_avg_score !== c.avg_score
+            ? `<div class="muted-xs">表面 ${c.surface_avg_score}</div>`
+            : ""
+        }</td>
         <td class="num">${c.decay_slope_pp != null ? `${c.decay_slope_pp > 0 ? "+" : ""}${c.decay_slope_pp} pp` : "—"}</td>
         <td class="num">${c.total_wall_time_sec}s</td>
         <td class="num">${c.median_explore_time_sec}s</td>
         <td class="num">${c.total_tool_calls}</td>
         <td class="num">${(c.total_tokens / 1_000_000).toFixed(2)}M (${Math.round(c.cache_hit_rate * 100)}%)</td>
-        <td class="num">$${c.total_cost_usd.toFixed(4)}</td>
+        <td class="num">$${c.total_cost_usd.toFixed(4)}${
+          c.total_reported_cost_usd != null
+            ? `<div class="muted-xs">CLI $${c.total_reported_cost_usd.toFixed(2)}</div>`
+            : ""
+        }</td>
         <td class="num">${c.spec_delta_pp != null ? `${c.spec_delta_pp >= 0 ? "+" : ""}${c.spec_delta_pp} pp` : "—"}</td>
       </tr>`
     )
@@ -1145,10 +1222,10 @@ function bindAnalysisPanelEvents(report) {
           method: "PUT",
           body: JSON.stringify({ markdown: text })
         });
-        toast("专家深度解读已保存并同步更新报告");
+        showToast("专家深度解读已保存并同步更新报告");
         await refreshReportView();
       } catch (err) {
-        toast(`保存失败：${err.message}`);
+        showToast(`保存失败：${err.message}`);
       }
     });
   }
@@ -1161,10 +1238,10 @@ function bindAnalysisPanelEvents(report) {
           method: "PUT",
           body: JSON.stringify({ markdown: "" })
         });
-        toast("已恢复为自动前置审计解读版");
+        showToast("已恢复为自动前置审计解读版");
         await refreshReportView();
       } catch (err) {
-        toast(`操作失败：${err.message}`);
+        showToast(`操作失败：${err.message}`);
       }
     });
   }
@@ -1211,21 +1288,24 @@ function connectSse() {
   };
 }
 
-// ---------- ENV CHECK MODAL ----------
+// ---------- ENV CHECK & REPO MANAGER MODAL ----------
 async function loadEnvCheck() {
   const [env, cfg] = await Promise.all([api("/api/env-check"), api("/api/config")]);
   state.config = cfg;
-  $("cfg-repo-path").value = cfg.repo_local_path || "";
   const dshCfg = (cfg.harnesses || []).find((h) => h.id === "dsh");
+  const codexCfg = (cfg.harnesses || []).find((h) => h.id === "codex");
   $("cfg-dsh-bin").value = dshCfg?.binary || "dsh";
+  if ($("cfg-codex-bin")) $("cfg-codex-bin").value = codexCfg?.binary || "codex";
+  if ($("cfg-java-home")) $("cfg-java-home").value = cfg.java_home || "";
 
   const items = [
     ["Claude Code CLI", env.tools.claude],
     ["DeepSeek Harness (dsh)", env.tools.dsh],
+    ["OpenAI Codex CLI (codex)", env.tools.codex || { available: false, version: "未安装" }],
     ["Java (JDK 21)", env.tools.java],
     ["Node.js", env.tools.node],
     ["pnpm", env.tools.pnpm],
-    ["halo-dev/halo 本地仓", { available: env.repo.ready, version: env.repo.ready ? `${env.repo.path} (HEAD ${env.repo.head})` : `未克隆 (${env.repo.path})` }]
+    ["Docker（容器断网隔离）", env.tools.docker || { available: false, version: "未安装" }]
   ];
 
   $("env-status-grid").innerHTML = items
@@ -1239,6 +1319,103 @@ async function loadEnvCheck() {
       </div>`
     )
     .join("");
+
+  const warningsBox = $("env-warnings-box");
+  if (warningsBox) {
+    const warnings = env.warnings || [];
+    if (warnings.length) {
+      warningsBox.hidden = false;
+      warningsBox.innerHTML = warnings
+        .map(
+          (w) => `<div class="preflight-item ${w.severity === "warn" ? "warn" : "info"}">
+            <span class="pill ${w.severity === "warn" ? "warn" : "accent"}">${esc(w.code)}</span>
+            <span>${esc(w.message)}</span>
+          </div>`
+        )
+        .join("");
+    } else {
+      warningsBox.hidden = true;
+      warningsBox.innerHTML = "";
+    }
+  }
+
+  renderRepositoryManagerList(env.repositories || []);
+  renderRepositorySelects();
+}
+
+function renderRepositoryManagerList(repos) {
+  const box = $("repo-list");
+  if (!box) return;
+  if (!repos.length) {
+    box.innerHTML = '<div class="empty-state">尚未配置任何实验仓库。</div>';
+    return;
+  }
+  box.innerHTML = repos
+    .map(
+      (r) => `<div class="repo-card">
+        <div class="list-item-row">
+          <div>
+            <strong>${esc(r.name)}</strong>
+            <code style="margin-left:6px">${esc(r.id)}</code>
+            ${r.is_default ? '<span class="pill accent" style="margin-left:6px">默认</span>' : ""}
+            <span class="pill ${r.ready ? "good" : "bad"}" style="margin-left:4px">${r.ready ? `就绪 · ${esc(r.head || "")}` : "未就绪"}</span>
+            ${r.pnpm_mismatch ? `<span class="pill warn" style="margin-left:4px">pnpm 版本差异 (${esc(r.package_manager)})</span>` : ""}
+          </div>
+          <div class="head-actions">
+            <button type="button" class="ghost-btn repo-edit-btn" data-repo-id="${esc(r.id)}">编辑</button>
+            ${!r.is_default ? `<button type="button" class="ghost-btn repo-default-btn" data-repo-id="${esc(r.id)}">设为默认</button>` : ""}
+            ${repos.length > 1 ? `<button type="button" class="danger-btn repo-del-btn" data-repo-id="${esc(r.id)}">删除</button>` : ""}
+          </div>
+        </div>
+        <div class="muted-xs" style="margin-top:4px;word-break:break-all">
+          本地路径：<code>${esc(r.path || r.local_path)}</code>
+          ${r.branch ? ` · 分支 <code>${esc(r.branch)}</code>` : ""}
+          ${r.stack ? ` · ${esc(r.stack)}` : ""}
+          ${r.remote_url ? ` · ${esc(r.remote_url)}` : ""}
+        </div>
+      </div>`
+    )
+    .join("");
+
+  box.querySelectorAll(".repo-edit-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = repos.find((r) => r.id === btn.dataset.repoId);
+      if (!target) return;
+      $("repo-id").value = target.id;
+      $("repo-name").value = target.name;
+      $("repo-stack").value = target.stack || "";
+      $("repo-local-path").value = target.path || target.local_path || "";
+      $("repo-remote-url").value = target.remote_url || "";
+      $("repo-set-default").checked = Boolean(target.is_default);
+    });
+  });
+
+  box.querySelectorAll(".repo-default-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      try {
+        await api("/api/config", {
+          method: "PUT",
+          body: JSON.stringify({ default_repo_id: btn.dataset.repoId })
+        });
+        showToast(`已切换默认实验仓库为 ${btn.dataset.repoId}`);
+        await loadEnvCheck();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+  });
+
+  box.querySelectorAll(".repo-del-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      try {
+        await api(`/api/repositories/${encodeURIComponent(btn.dataset.repoId)}`, { method: "DELETE" });
+        showToast(`已移除实验仓库 ${btn.dataset.repoId}`);
+        await loadEnvCheck();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+  });
 }
 
 // ---------- BOOTSTRAP & EVENTS ----------
@@ -1290,6 +1467,7 @@ function bindEvents() {
           title: $("nt-title").value,
           mode: $("nt-mode").value,
           stack: $("nt-stack").value,
+          repo_id: $("nt-repo")?.value || undefined,
           base_commit: $("nt-base").value,
           pr_url: $("nt-pr-url").value,
           timeout_sec: Number($("nt-timeout").value),
@@ -1348,8 +1526,69 @@ function bindEvents() {
   // Launch Plan
   $("plan-template").addEventListener("change", updateLaunchPreview);
   $("plan-mode").addEventListener("change", updateLaunchPreview);
+  if ($("plan-repo")) $("plan-repo").addEventListener("change", updateLaunchPreview);
   $("plan-harnesses").addEventListener("change", updateLaunchPreview);
   $("plan-models").addEventListener("change", updateLaunchPreview);
+
+  async function runPreflightCheck() {
+    const harnesses = [...document.querySelectorAll('input[name="harness"]:checked')].map((el) => el.value);
+    const models = [...document.querySelectorAll('input[name="model"]:checked')].map((el) => el.value);
+    const panel = $("preflight-panel");
+    if (!panel) return null;
+    try {
+      const res = await api("/api/plans/preflight", {
+        method: "POST",
+        body: JSON.stringify({
+          template_id: $("plan-template").value,
+          harnesses,
+          models,
+          execution_mode: $("plan-mode").value,
+          repo_id: $("plan-repo")?.value || null,
+          strict_cleanroom: $("plan-strict-cleanroom") ? $("plan-strict-cleanroom").checked : true
+        })
+      });
+      panel.hidden = false;
+      const pillFor = (sev) =>
+        sev === "error"
+          ? { cls: "bad", label: "阻断" }
+          : sev === "warn"
+            ? { cls: "warn", label: "风险提醒" }
+            : sev === "info"
+              ? { cls: "accent", label: "说明" }
+              : { cls: "good", label: "已就绪" };
+      const headerPill = res.ok
+        ? res.summary.warnings > 0
+          ? `<span class="pill warn">可发起 · 含 ${res.summary.warnings} 项干扰风险提醒</span>`
+          : '<span class="pill good">预检全部通过</span>'
+        : `<span class="pill bad">发现 ${res.summary.blockers} 项阻断问题</span>`;
+      panel.innerHTML = `
+        <div class="list-item-row">
+          <strong>发起前预检报告（配置 / 环境 / 洁净室协议）</strong>
+          ${headerPill}
+        </div>
+        ${(res.checks || [])
+          .map((c) => {
+            const p = pillFor(c.severity);
+            return `<div class="preflight-item ${esc(c.severity)}">
+              <span class="pill ${p.cls}">${p.label}</span>
+              <div>
+                <strong>${esc(c.title)}</strong>：${esc(c.detail)}
+                ${c.mitigation ? `<div class="muted-xs">建议处理：${esc(c.mitigation)}</div>` : ""}
+              </div>
+            </div>`;
+          })
+          .join("")}
+      `;
+      return res;
+    } catch (err) {
+      showToast(`预检失败：${err.message}`);
+      return null;
+    }
+  }
+
+  if ($("run-preflight-btn")) {
+    $("run-preflight-btn").addEventListener("click", runPreflightCheck);
+  }
 
   $("launch-form").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -1358,12 +1597,20 @@ function bindEvents() {
     if (!harnesses.length || !models.length) {
       return showToast("请至少选择 1 个 Harness 和 1 个模型");
     }
+    if ($("plan-mode").value === "live") {
+      const preflight = await runPreflightCheck();
+      if (preflight && !preflight.ok) {
+        return showToast(`预检发现 ${preflight.summary.blockers} 项阻断错误，请先按上方提示修复后再启动`);
+      }
+    }
     try {
       const { plan } = await api("/api/plans", {
         method: "POST",
         body: JSON.stringify({
           name: $("plan-name").value,
           template_id: $("plan-template").value,
+          repo_id: $("plan-repo")?.value || null,
+          strict_cleanroom: $("plan-strict-cleanroom") ? $("plan-strict-cleanroom").checked : true,
           harnesses,
           models,
           execution_mode: $("plan-mode").value,
@@ -1415,26 +1662,83 @@ function bindEvents() {
     URL.revokeObjectURL(a.href);
   });
 
-  // Env Dialog
+  // Env & Repo Dialog
   $("env-modal-btn").addEventListener("click", async () => {
     $("env-dialog").showModal();
     await loadEnvCheck();
   });
   $("close-env-dialog").addEventListener("click", () => $("env-dialog").close());
   $("recheck-env-btn").addEventListener("click", loadEnvCheck);
+
+  if ($("inspect-repo-btn")) {
+    $("inspect-repo-btn").addEventListener("click", async () => {
+      const localPath = $("repo-local-path").value.trim();
+      const box = $("repo-inspect-result");
+      if (!localPath) {
+        return showToast("请先填写本地 Git 仓库路径");
+      }
+      try {
+        const res = await api("/api/repositories/inspect", {
+          method: "POST",
+          body: JSON.stringify({ local_path: localPath })
+        });
+        box.hidden = false;
+        if (res.ready) {
+          box.innerHTML = `✅ 有效 Git 仓库：HEAD <code>${esc(res.head)}</code> · 分支 <code>${esc(res.branch)}</code>${
+            res.package_manager ? ` · packageManager: <code>${esc(res.package_manager)}</code>` : ""
+          }${res.remote_url ? ` · origin: ${esc(res.remote_url)}` : ""}`;
+          if (!$("repo-remote-url").value && res.remote_url) {
+            $("repo-remote-url").value = res.remote_url;
+          }
+        } else {
+          box.innerHTML = `⚠️ ${esc(res.error || "路径不是有效的 Git 仓库")}`;
+        }
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+  }
+
+  if ($("repo-form")) {
+    $("repo-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await api("/api/repositories", {
+          method: "POST",
+          body: JSON.stringify({
+            id: $("repo-id").value.trim() || undefined,
+            name: $("repo-name").value.trim(),
+            stack: $("repo-stack").value.trim(),
+            local_path: $("repo-local-path").value.trim(),
+            remote_url: $("repo-remote-url").value.trim(),
+            set_default: $("repo-set-default").checked
+          })
+        });
+        showToast("实验仓库配置已保存");
+        $("repo-form").reset();
+        if ($("repo-inspect-result")) $("repo-inspect-result").hidden = true;
+        await loadEnvCheck();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+  }
+
   $("config-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const harnesses = (state.config?.harnesses || []).map((h) =>
-      h.id === "dsh" ? { ...h, binary: $("cfg-dsh-bin").value.trim() || "dsh" } : h
-    );
+    const harnesses = (state.config?.harnesses || []).map((h) => {
+      if (h.id === "dsh") return { ...h, binary: $("cfg-dsh-bin").value.trim() || "dsh" };
+      if (h.id === "codex") return { ...h, binary: $("cfg-codex-bin")?.value.trim() || "codex" };
+      return h;
+    });
     await api("/api/config", {
       method: "PUT",
       body: JSON.stringify({
-        repo_local_path: $("cfg-repo-path").value.trim(),
+        java_home: $("cfg-java-home")?.value.trim() || "",
         harnesses
       })
     });
-    showToast("环境配置已保存");
+    showToast("运行工具配置已保存");
     await loadEnvCheck();
   });
 }

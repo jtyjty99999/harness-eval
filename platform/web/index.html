@@ -13,7 +13,7 @@
         <div class="brand-mark" aria-hidden="true">HE</div>
         <div>
           <div class="brand-title">HarnessEval 测评平台</div>
-          <div class="brand-sub">Standard v1.1 · Harbor v1.1 · halo-dev/halo</div>
+          <div class="brand-sub" id="brand-repo-sub">Standard v1.1 · Harbor v1.1 · Multi-Repo</div>
         </div>
       </div>
 
@@ -28,7 +28,7 @@
 
       <div class="topbar-actions">
         <a class="ghost-btn" href="/standard-preview" target="_blank" rel="noopener">标准文档</a>
-        <button id="env-modal-btn" class="ghost-btn" type="button">环境自检</button>
+        <button id="env-modal-btn" class="ghost-btn" type="button">环境与仓库</button>
         <button id="theme-toggle" class="ghost-btn" type="button" aria-label="切换明暗主题">主题</button>
       </div>
     </header>
@@ -39,7 +39,7 @@
         <div class="section-head">
           <div>
             <h1>1. 测评用例库（Harbor v1.1）</h1>
-            <p class="subtitle">基于 <code>halo-dev/halo</code> 真实合并 PR 构建，按 D1–D5 能力维度组织；支持在线新增用例并自动生成标准 Harbor 任务包。</p>
+            <p class="subtitle">基于真实开源/业务仓库的合并 PR 构建，按 D1–D5 能力维度组织；支持配置多个实验仓库、在线新增用例并自动生成标准 Harbor 任务包。</p>
           </div>
           <div class="head-actions">
             <select id="task-dim-filter" class="select-input">
@@ -161,9 +161,16 @@
                 <span>执行模式</span>
                 <select id="plan-mode" class="select-input">
                   <option value="dry-run">Dry-Run 演练模式（离线即时跑通全流程，不消耗 API 额度）</option>
-                  <option value="live">Live 实测模式（调用本机 Claude Code / dsh + halo worktree）</option>
+                  <option value="live">Live 实测模式（调用本机 Harness CLI + 隔离 git worktree）</option>
                 </select>
               </label>
+              <label class="field">
+                <span>目标实验仓库</span>
+                <select id="plan-repo" class="select-input"></select>
+              </label>
+            </div>
+
+            <div class="form-grid-2">
               <label class="field">
                 <span>最大并发数</span>
                 <select id="plan-concurrency" class="select-input">
@@ -173,11 +180,20 @@
                   <option value="4">4 并发</option>
                 </select>
               </label>
+              <label class="field">
+                <span>洁净室反作弊门禁</span>
+                <label class="check-row" style="margin-top:6px">
+                  <input id="plan-strict-cleanroom" type="checkbox" checked />
+                  <span><strong>启用严格洁净室模式</strong> <span class="muted-xs">禁用外网抓取工具 + 事件级反作弊门禁</span></span>
+                </label>
+              </label>
             </div>
 
             <div id="launch-preview" class="preview-box"></div>
+            <div id="preflight-panel" class="preflight-panel" hidden></div>
 
             <div class="form-actions">
+              <button type="button" id="run-preflight-btn" class="secondary-btn">发起前预检（配置/环境/协议）</button>
               <button type="submit" class="primary-btn">启动测评计划</button>
             </div>
           </form>
@@ -309,7 +325,18 @@
         <input id="nt-title" required placeholder="例如：为插件端点新增批量启用接口与前端勾选" />
       </label>
 
-      <div class="form-grid-3">
+      <div class="form-grid-2">
+        <label class="field">
+          <span>目标实验仓库</span>
+          <select id="nt-repo" class="select-input"></select>
+        </label>
+        <label class="field">
+          <span>基线 Commit (base_commit)</span>
+          <input id="nt-base" value="85ba8e2d8400452e5b475dc1e91e874723d36855" />
+        </label>
+      </div>
+
+      <div class="form-grid-2">
         <label class="field">
           <span>任务形态</span>
           <select id="nt-mode" class="select-input">
@@ -322,16 +349,12 @@
           <span>技术栈</span>
           <input id="nt-stack" value="Java + Vue" />
         </label>
-        <label class="field">
-          <span>基线 Commit (base_commit)</span>
-          <input id="nt-base" value="85ba8e2d8400452e5b475dc1e91e874723d36855" />
-        </label>
       </div>
 
       <div class="form-grid-2">
         <label class="field">
           <span>来源 PR 链接（选填）</span>
-          <input id="nt-pr-url" placeholder="https://github.com/halo-dev/halo/pull/..." />
+          <input id="nt-pr-url" placeholder="https://github.com/org/repo/pull/..." />
         </label>
         <label class="field">
           <span>超时时间（秒）</span>
@@ -362,24 +385,81 @@
   </dialog>
 
   <!-- MODAL: ENV CHECK & CONFIG -->
-  <dialog id="env-dialog" class="modal">
+  <dialog id="env-dialog" class="modal modal-wide">
     <div class="modal-body">
       <div class="modal-head">
-        <h2>本机运行环境自检 &amp; 配置</h2>
+        <h2>本机运行环境自检 &amp; 实验仓库配置</h2>
         <button type="button" class="ghost-btn" id="close-env-dialog">关闭</button>
       </div>
       <div id="env-status-grid" class="env-grid"></div>
+      <div id="env-warnings-box" class="env-warnings" hidden></div>
+
+      <div class="repo-manager">
+        <div class="list-item-row" style="margin-bottom:8px">
+          <strong>实验仓库管理（支持多仓库切换）</strong>
+          <span class="muted-xs">Live 模式将从对应仓库创建隔离 git worktree</span>
+        </div>
+        <div id="repo-list" class="repo-list"></div>
+
+        <form id="repo-form" class="form-stack repo-form">
+          <div class="muted-xs"><strong>新增或更新实验仓库</strong>（填已有 ID 可覆盖更新）</div>
+          <div class="form-grid-3">
+            <label class="field">
+              <span>仓库 ID *</span>
+              <input id="repo-id" type="text" placeholder="例如：my-service" />
+            </label>
+            <label class="field">
+              <span>展示名称 *</span>
+              <input id="repo-name" type="text" required placeholder="例如：acme/my-service" />
+            </label>
+            <label class="field">
+              <span>技术栈</span>
+              <input id="repo-stack" type="text" placeholder="TypeScript / Java / Go" />
+            </label>
+          </div>
+          <div class="form-grid-2">
+            <label class="field">
+              <span>本地 Git 仓库路径 *（支持相对路径或绝对路径）</span>
+              <input id="repo-local-path" type="text" required placeholder="./repos/my-service 或 /path/to/repo" />
+            </label>
+            <label class="field">
+              <span>远端 Git URL（选填，用于生成 Harbor Dockerfile）</span>
+              <input id="repo-remote-url" type="text" placeholder="https://github.com/org/repo" />
+            </label>
+          </div>
+          <div class="list-item-row">
+            <label class="check-row" style="margin:0">
+              <input id="repo-set-default" type="checkbox" />
+              <span>设为默认实验仓库</span>
+            </label>
+            <div class="head-actions">
+              <button type="button" id="inspect-repo-btn" class="ghost-btn">检测路径</button>
+              <button type="submit" class="secondary-btn">保存实验仓库</button>
+            </div>
+          </div>
+          <div id="repo-inspect-result" class="muted-xs" hidden></div>
+        </form>
+      </div>
+
       <form id="config-form" class="form-stack" style="margin-top:16px">
-        <label class="field">
-          <span>halo-dev/halo 本地仓库路径（Live 模式需要）</span>
-          <input id="cfg-repo-path" type="text" />
-        </label>
-        <label class="field">
-          <span>dsh 可执行命令（默认 <code>dsh</code>，或填写 <code>npx</code> / 绝对路径）</span>
-          <input id="cfg-dsh-bin" type="text" />
-        </label>
+        <div class="form-grid-2">
+          <label class="field">
+            <span>dsh 可执行命令（默认 <code>dsh</code>，或填写 <code>npx</code> / 绝对路径）</span>
+            <input id="cfg-dsh-bin" type="text" />
+          </label>
+          <label class="field">
+            <span>codex 可执行命令（默认 <code>codex</code>，或填写 <code>npx</code> / 绝对路径）</span>
+            <input id="cfg-codex-bin" type="text" />
+          </label>
+        </div>
+        <div class="form-grid-2">
+          <label class="field">
+            <span>JAVA_HOME（选填，留空则自动探测本机 JDK 21）</span>
+            <input id="cfg-java-home" type="text" placeholder="自动探测 JDK 21" />
+          </label>
+        </div>
         <div class="form-actions">
-          <button type="submit" class="primary-btn">保存环境配置</button>
+          <button type="submit" class="primary-btn">保存运行工具配置</button>
           <button type="button" id="recheck-env-btn" class="secondary-btn">重新检测</button>
         </div>
       </form>

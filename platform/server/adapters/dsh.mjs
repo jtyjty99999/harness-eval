@@ -30,7 +30,7 @@ function resolveDshApiProtocol(protocol) {
  * Configures `llm-pi-ai` with the model's gateway protocol, baseURL, and apiKeyEnv
  * without mutating the user's global `$DSH_HOME/profiles`.
  */
-export function buildDshModelPatchYaml({ model, modelConfig }) {
+export function buildDshModelPatchYaml({ model, modelConfig, strictCleanroom = true }) {
   const api = resolveDshApiProtocol(modelConfig?.protocol);
   const defaultBase =
     api === "anthropic-messages"
@@ -57,6 +57,18 @@ export function buildDshModelPatchYaml({ model, modelConfig }) {
       ]
     : [`        apiKeyEnv: ${JSON.stringify(apiKeyEnv)}`];
 
+  const cleanroomLines =
+    strictCleanroom !== false
+      ? [
+          "- id: tool-web",
+          "  disabled: true",
+          "- id: web-fetch-http",
+          "  disabled: true",
+          "- id: web-search-deepseek",
+          "  disabled: true"
+        ]
+      : [];
+
   const lines = [
     "- id: llm-pi-ai",
     "  config:",
@@ -77,6 +89,7 @@ export function buildDshModelPatchYaml({ model, modelConfig }) {
     `    model: ${JSON.stringify(model)}`,
     "- id: session-telemetry-otel",
     "  disabled: true",
+    ...cleanroomLines,
     ""
   ];
   return lines.join("\n");
@@ -192,6 +205,7 @@ export function runDsh({
   modelConfig = null,
   workspaceDir,
   timeoutSec = 1200,
+  strictCleanroom = true,
   envOverrides = {},
   binary = "dsh",
   onEvent
@@ -199,7 +213,7 @@ export function runDsh({
   return new Promise((resolve) => {
     const patchFile = path.join(os.tmpdir(), `dsh-eval-patch-${crypto.randomBytes(6).toString("hex")}.yml`);
     try {
-      fs.writeFileSync(patchFile, buildDshModelPatchYaml({ model, modelConfig }), "utf-8");
+      fs.writeFileSync(patchFile, buildDshModelPatchYaml({ model, modelConfig, strictCleanroom }), "utf-8");
     } catch (err) {
       onEvent({ type: "error", summary: `生成 dsh patch 配置失败: ${err.message}` });
       return resolve({

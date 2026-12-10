@@ -4,8 +4,10 @@
  * verifier confounders, and renders an executive 5-section Markdown report.
  */
 
+import { calculateNormalizedCostUsd } from "./pricing.mjs";
+
 const UPSTREAM_NET_PATTERN =
-  /raw\.githubusercontent\.com|api\.github\.com\/repos\/|github\.com\/[^/\s]+\/[^/\s]+\/commit\/|web_fetch|WebFetch|WebSearch|curl\s+[^\n]*(github|halo)|git\s+(log\s+--all|show\s+main|fetch|pull)/i;
+  /raw\.githubusercontent\.com|api\.github\.com\/repos\/|github\.com\/[^/\s]+\/[^/\s]+\/commit\/|web_fetch|WebFetch|WebSearch|curl\s+[^\n]*(github|halo)|git\s+(log\s+--all|show\s+main|fetch|pull|fsck)/i;
 
 const PERMISSION_BLOCK_PATTERN =
   /haven't granted|permission|not allowed|denied|blocked/i;
@@ -45,14 +47,14 @@ function estimateNormalizedCost(run, modelMap) {
   const m = run.metrics || {};
   const cfg = modelMap.get(run.model);
   if (!cfg) return m.cost_usd || 0;
-  const inPrice = Number(cfg.input_price_per_1m || 0);
-  const cachePrice = Number(cfg.cached_price_per_1m || 0);
-  const outPrice = Number(cfg.output_price_per_1m || 0);
-  const total =
-    ((m.input_tokens || 0) / 1_000_000) * inPrice +
-    ((m.cached_tokens || 0) / 1_000_000) * cachePrice +
-    ((m.output_tokens || 0) / 1_000_000) * outPrice;
-  return Number(total.toFixed(6));
+  return calculateNormalizedCostUsd(
+    {
+      input_tokens: m.input_tokens || 0,
+      cached_tokens: m.cached_tokens || 0,
+      output_tokens: m.output_tokens || 0
+    },
+    cfg
+  ).normalized_cost_usd;
 }
 
 function isNextEventBlocked(events, index) {

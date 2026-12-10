@@ -7,17 +7,27 @@
 
 **Local Coding Agent Harness Evaluation Platform & Harbor v1.1 Benchmark Suite.**
 
-Evaluate and compare **Harness × Model** matrices (e.g., `Claude Code` vs `DeepSeek Harness (dsh)` across multiple LLMs) on real-world full-stack pull requests from [`halo-dev/halo`](https://github.com/halo-dev/halo) (Java 21 Spring Boot WebFlux + Vue 3 / TypeScript) with isolated `git worktree` sandboxes, real-time SSE telemetry, L1–L6 Harness failure attribution, and standalone HTML comparison reports.
+Evaluate and compare **Harness × Model** matrices (e.g., `Claude Code` vs `DeepSeek Harness (dsh)` vs `OpenAI Codex CLI (codex)` across multiple LLMs) on real-world full-stack pull requests from [`halo-dev/halo`](https://github.com/halo-dev/halo) (Java 21 Spring Boot WebFlux + Vue 3 / TypeScript) with isolated `git worktree` sandboxes, real-time SSE telemetry, L1–L6 Harness failure attribution, and standalone HTML comparison reports.
 
-> 中文说明：面向 AI 编程 Agent Harness（Claude Code、DeepSeek Harness 等）的本地端到端测评平台与 **Harbor v1.1** 标准题库，覆盖「测评标准管理 → 用例编写 → 2×2 矩阵执行 → 过程遥测 → L1–L6 归因 → 独立对比报告」完整闭环。
+> 中文说明：面向 AI 编程 Agent Harness（Claude Code、DeepSeek Harness、OpenAI Codex CLI 等）的本地端到端测评平台与 **Harbor v1.1** 标准题库，覆盖「多实验仓库配置 → 测评标准与用例管理 → 发起前预检与严格洁净室矩阵执行 → 过程遥测 → L1–L6 深度归因 → 独立对比报告」完整闭环。
+>
+> - 完整使用文档：[`docs/USER_GUIDE.md`](./docs/USER_GUIDE.md)
+> - 产品规划路线图：[`ROADMAP.md`](./ROADMAP.md)
+> - v1.1 测评标准规范：[`BENCHMARK_STANDARD.md`](./BENCHMARK_STANDARD.md)
 
 ---
 
 ## Why `harness-eval`?
 
-Most coding benchmarks evaluate **model + fixed scaffold** as a single black box. `harness-eval` decouples **Harness Engineering** from **Base Model Capability** via controlled **N × M (`Harness × Model`)** experiments:
+Most coding benchmarks evaluate **model + fixed scaffold** as a single black box — and surface pass rates frequently hide upstream answer leakage, environment confounders, and cross-harness billing distortion. `harness-eval` decouples **Harness Engineering** from **Base Model Capability** via controlled **N × M (`Harness × Model`)** experiments with built-in scientific integrity guardrails:
 
-- **Real-world monorepo tasks (Harbor v1.1)**: 10 real merged PR tasks from `halo-dev/halo` spanning Java 21 backend, OpenAPI contracts, and Vue 3 / TypeScript frontend.
+- **Configurable Multi-Repository Support**: Manage multiple local Git experiment repositories in the Web UI or `config.json` (with Git health inspection and per-task / per-plan repo routing) — not hardcoded to a single repo.
+- **Pre-flight Audit & Anti-Surface-Eval Guardrails**:
+  - **Pre-launch Pre-flight (`POST /api/plans/preflight`)**: Detects harness/protocol mismatches, `dsh × Gemini` L3 `thought_signature` hazards, missing API keys/pricing, host tool / `pnpm` mismatches, and unreachable git commits before spending tokens.
+  - **Dual-Layer Strict Cleanroom**: Disables web tools at the harness layer (`claude-code --disallowedTools WebFetch,WebSearch`, `dsh` Cordis `--patch` disabling `tool-web`/`web-fetch-http`/`web-search-deepseek`, `codex --sandbox` + `network_access=false` + `web_search="disabled"`) **and** enforces a post-run event-level anti-cheat gate (`L6`), preserving both `surface_score` and cleanroom `score`.
+  - **Environment Confounder Fixes**: External `GRADLE_USER_HOME` isolation, build-artifact filtering from `changedFiles`/`workspaceDirty`, unified `pnpm` version-mismatch mitigation across all `verify.sh` scripts, and ellipsis path resolution in D1-1 read-only QA.
+  - **Unified Token-Normalized Pricing**: Calculates comparable `cost_usd` from actual tokens × `config.models` pricing (handling Anthropic vs OpenAI cache semantics accurately) while keeping raw CLI `reported_cost_usd` separately, plus per-turn token accumulation on hard timeouts.
+- **Real-world monorepo tasks (Harbor v1.1)**: 10 real merged PR tasks from `halo-dev/halo` spanning Java 21 backend, OpenAPI contracts, and Vue 3 / TypeScript frontend, plus GUI authoring for custom tasks on any configured repository.
 - **5 Capability Dimensions (D1–D5) × 4 Metric Pillars (M1–M4)**:
   - **D1** Large-Repo Understanding & Impact Analysis (read-only Q&A rubric + impact manifest F1)
   - **D2** Cross-Module Full-Stack Feature Delivery
@@ -36,7 +46,7 @@ Most coding benchmarks evaluate **model + fixed scaffold** as a single black box
 
 ```bash
 cd platform
-npm test      # Run unit & end-to-end HTTP API tests (10/10)
+npm test      # Run unit & end-to-end HTTP API tests
 npm start     # Start local workbench at http://127.0.0.1:4321
 ```
 
@@ -65,6 +75,7 @@ Click **「环境自检 (Env Check)」** in the top-right corner of the Web UI t
 | **Git** | `>= 2.30` (worktree support) | System Git |
 | **Claude Code CLI** | `claude` in `PATH` | [Claude Code docs](https://docs.anthropic.com/en/docs/claude-code) |
 | **DeepSeek Harness** | `dsh` in `PATH` (optional) | `npm i -g @deepseek-ai/dsh` |
+| **OpenAI Codex CLI** | `codex` in `PATH` or `npx` (optional) | `npm i -g @openai/codex` |
 
 ### Step 1: Clone the Benchmark Repository (`halo-dev/halo`)
 
@@ -129,6 +140,10 @@ For the full evaluation specification, metric formulas (M1–M4), L1–L6 attrib
 
 ```text
 harness-eval/
+├── README.md                        # Project overview & quick start
+├── ROADMAP.md                       # Shipped features & P0–P3 product roadmap
+├── docs/
+│   └── USER_GUIDE.md                # Full platform user guide, multi-repo setup, preflight & API reference
 ├── BENCHMARK_STANDARD.md            # v1.1 evaluation specification (D1–D5 × M1–M4, L1–L6, G1–G4)
 ├── harness-benchmark-standard.html  # Interactive visual standard & 10-task catalog
 ├── benchmarks/
@@ -146,12 +161,15 @@ harness-eval/
     │   └── run-live-smoke5.mjs      # Autonomous Live Smoke-5 runner + standalone HTML export
     ├── server/
     │   ├── index.mjs                # HTTP + SSE API server & static frontend host
-    │   ├── store.mjs                # Atomic JSON/JSONL persistence + Harbor writer
-    │   ├── runner.mjs               # Isolated git worktree scheduler & verifier runner
-    │   ├── evaluator.mjs            # Rubric QA, Impact F1, D5-2 SPEC checker, M2 metrics, L1–L6 attribution
+    │   ├── store.mjs                # Atomic JSON/JSONL persistence, multi-repo store & Harbor writer
+    │   ├── preflight.mjs            # Pre-launch harness/environment/cleanroom audit engine
+    │   ├── pricing.mjs              # Unified token-normalized cost & Anthropic/OpenAI cache math
+    │   ├── runner.mjs               # Isolated git worktree scheduler, cleanroom L6 gate & verifier runner
+    │   ├── evaluator.mjs            # Rubric QA (with ellipsis path resolution), Impact F1, SPEC checker, L1–L6 attribution
+    │   ├── analysis.mjs             # Automated forensic audit & 5-section narrative analysis generator
     │   ├── report.mjs               # 2×2 matrix, decay slope, pass@k/pass^k, SPEC delta aggregator
     │   ├── report-html.mjs          # Standalone printable HTML report exporter
-    │   └── adapters/                # claude-code, dsh, dry-run simulator, env-check
+    │   └── adapters/                # claude-code, dsh, codex, dry-run simulator, env-check
     ├── web/                         # 6-step SPA workbench (light/dark themes + inline SVG charts)
     └── tests/                       # node:test unit & HTTP integration test suite
 ```

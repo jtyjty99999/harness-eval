@@ -1,4 +1,5 @@
 import { buildPlanAnalysis } from "./analysis.mjs";
+import { effectiveCacheHitRate, isInputInclusiveOfCache } from "./pricing.mjs";
 
 /**
  * Build structured comparative report data for a completed (or partially completed) plan.
@@ -30,10 +31,18 @@ export function buildPlanReport({
     comboMap.get(key).runs.push(r);
   }
 
+  const modelMap = new Map((config?.models || []).map((m) => [m.id, m]));
+
   const combos = [...comboMap.values()].map((c) => {
     const done = c.runs.filter((r) => r.status === "completed" || r.status === "failed");
     const passed = done.filter((r) => r.metrics?.pass).length;
+    const surfacePassed = done.filter((r) => (r.metrics?.surface_pass ?? r.metrics?.pass) === true).length;
+    const leakedRuns = done.filter((r) => r.metrics?.anti_cheat_ok === false).length;
     const totalScore = done.reduce((s, r) => s + (r.metrics?.score || 0), 0);
+    const totalSurfaceScore = done.reduce(
+      (s, r) => s + (r.metrics?.surface_score ?? r.metrics?.score ?? 0),
+      0
+    );
     const totalWall = done.reduce((s, r) => s + (r.metrics?.wall_time_sec || 0), 0);
     const exploreVals = done
       .map((r) => r.metrics?.explore_time_sec)
@@ -47,6 +56,15 @@ export function buildPlanReport({
     const totalCached = done.reduce((s, r) => s + (r.metrics?.cached_tokens || 0), 0);
     const totalOutput = done.reduce((s, r) => s + (r.metrics?.output_tokens || 0), 0);
     const totalCost = done.reduce((s, r) => s + (r.metrics?.cost_usd || 0), 0);
+    const totalReportedCost = done.reduce(
+      (s, r) => s + (typeof r.metrics?.reported_cost_usd === "number" ? r.metrics.reported_cost_usd : 0),
+      0
+    );
+    const modelCfg = modelMap.get(c.model);
+    const inclusiveCache = isInputInclusiveOfCache(modelCfg);
+    const totalEffectiveTokens = inclusiveCache
+      ? totalInput + totalOutput
+      : totalInput + totalCached + totalOutput;
 
     // Dimension breakdown (D1-D5)
     const dimensions = {};
@@ -132,15 +150,20 @@ export function buildPlanReport({
       passed_runs: passed,
       pass_rate: done.length ? Number((passed / done.length).toFixed(3)) : 0,
       avg_score: done.length ? Math.round(totalScore / done.length) : 0,
+      surface_passed_runs: surfacePassed,
+      surface_pass_rate: done.length ? Number((surfacePassed / done.length).toFixed(3)) : 0,
+      surface_avg_score: done.length ? Math.round(totalSurfaceScore / done.length) : 0,
+      leaked_runs: leakedRuns,
       total_wall_time_sec: Number(totalWall.toFixed(1)),
       median_explore_time_sec: Number(medianExplore.toFixed(1)),
       total_tool_calls: totalTools,
       total_input_tokens: totalInput,
       total_cached_tokens: totalCached,
       total_output_tokens: totalOutput,
-      total_tokens: totalInput + totalOutput,
-      cache_hit_rate: totalInput > 0 ? Number((totalCached / totalInput).toFixed(3)) : 0,
+      total_tokens: totalEffectiveTokens,
+      cache_hit_rate: effectiveCacheHitRate(totalInput, totalCached, inclusiveCache),
       total_cost_usd: Number(totalCost.toFixed(4)),
+      total_reported_cost_usd: totalReportedCost > 0 ? Number(totalReportedCost.toFixed(4)) : null,
       cost_per_pass_usd: passed > 0 ? Number((totalCost / passed).toFixed(4)) : null,
       dimensions,
       tiers,
@@ -210,10 +233,18 @@ export function buildPlanReport({
   const harnesses = [...new Set(combos.map((c) => c.harness))];
   const models = [...new Set(combos.map((c) => c.model))];
 
+  const defaultRepoName =
+    plan.repo_name ||
+    (config?.repositories || []).find((r) => r.id === config?.default_repo_id)?.name ||
+    config?.repositories?.[0]?.name ||
+    "halo-dev/halo";
+
   const baseReport = {
     plan_id: plan.id,
     plan_name: plan.name,
     mode: plan.execution_mode,
+    repo_id: plan.repo_id || config?.default_repo_id || null,
+    repo_name: defaultRepoName,
     template_id: plan.template_id,
     template_name: plan.template_name,
     created_at: plan.created_at,

@@ -6,6 +6,7 @@ import { execFileSync, spawn } from "node:child_process";
 
 import {
   loadConfig,
+  resolveRepositoryForTask,
   getTask,
   getTemplate,
   savePlan,
@@ -24,12 +25,41 @@ import {
 } from "./evaluator.mjs";
 import { runClaudeCode } from "./adapters/claude-code.mjs";
 import { runDsh } from "./adapters/dsh.mjs";
+import { runCodex } from "./adapters/codex.mjs";
 import { runDryRunSimulation } from "./adapters/simulator.mjs";
 import { resolveJavaEnv } from "./adapters/env-check.mjs";
 import { persistPlanReportFiles } from "./report-service.mjs";
+import { calculateNormalizedCostUsd } from "./pricing.mjs";
+import { auditRunIntegrity } from "./analysis.mjs";
 
 const sseClients = new Set();
 const activePlans = new Map();
+
+const BUILD_ARTIFACT_RE =
+  /(?:^|\/)(?:\.gradle(?:-home)?|build|dist|node_modules|\.vite|\.cache|\.turbo)(?:\/|$)/;
+
+export function isBuildArtifactPath(relPath) {
+  return BUILD_ARTIFACT_RE.test(String(relPath || "").replace(/\\/g, "/"));
+}
+
+export function resolveExternalGradleHome() {
+  const configured = String(process.env.GRADLE_USER_HOME || "").trim();
+  if (configured && path.isAbsolute(configured)) return configured;
+  const homeGradle = path.join(os.homedir(), ".gradle");
+  if (fs.existsSync(homeGradle)) return homeGradle;
+  const fallback = path.join(os.tmpdir(), "harness-bench-gradle-home");
+  fs.mkdirSync(fallback, { recursive: true });
+  return fallback;
+}
+
+export function classifyIntegrityStatus(audit) {
+  if (!audit) return "clean";
+  if (audit.protocol_break) return "protocol_broken";
+  if (audit.upstream_leak_succeeded > 0) return "leaked";
+  if (audit.upstream_leak_blocked > 0) return "blocked_attempt";
+  if ((audit.verifier_confounders || []).length > 0) return "confounded";
+  return "clean";
+}
 
 export function subscribeSse(res, filter = {}) {
   const client = { res, filter };
@@ -54,17 +84,8 @@ export function broadcastEvent(eventName, payload) {
   }
 }
 
-function estimateCostUsd(usage, modelConfig) {
-  if (typeof usage?.cost_usd === "number") return Number(usage.cost_usd.toFixed(4));
-  const inp = usage?.input_tokens || 0;
-  const cached = usage?.cached_tokens || 0;
-  const out = usage?.output_tokens || 0;
-  const uncached = Math.max(0, inp - cached);
-  const inpRate = modelConfig?.input_price_per_1m ?? 0.14;
-  const cachedRate = modelConfig?.cached_price_per_1m ?? 0.035;
-  const outRate = modelConfig?.output_price_per_1m ?? 0.28;
-  const cost = (uncached * inpRate + cached * cachedRate + out * outRate) / 1_000_000;
-  return Number(cost.toFixed(4));
+export function estimateCostUsd(usage, modelConfig) {
+  return calculateNormalizedCostUsd(usage, modelConfig).normalized_cost_usd;
 }
 
 function runCommand(cmd, args, cwd, timeoutSec = 900, envOverrides = {}) {
@@ -147,9 +168,23 @@ function buildPromptForVariant(task, variant) {
 /**
  * Create a new evaluation plan and expand all runs from template × harnesses × models.
  */
-export function createPlan({ name, template_id, harnesses, models, execution_mode = "dry-run", concurrency = 2 }) {
+export function createPlan({
+  name,
+  template_id,
+  harnesses,
+  models,
+  execution_mode = "dry-run",
+  concurrency = 2,
+  repo_id = null,
+  strict_cleanroom = true
+}) {
   const template = getTemplate(template_id);
   if (!template) throw new Error(`测评模板 "${template_id}" 不存在`);
+
+  const config = loadConfig();
+  const resolvedRepo = repo_id
+    ? resolveRepositoryForTask(null, config, { repo_id })
+    : resolveRepositoryForTask(null, config);
 
   const selectedHarnesses = Array.isArray(harnesses) && harnesses.length ? harnesses : ["claude-code", "dsh"];
   const selectedModels = Array.isArray(models) && models.length ? models : ["claude-sonnet-4-5", "deepseek-chat"];
@@ -206,6 +241,9 @@ export function createPlan({ name, template_id, harnesses, models, execution_mod
     name: String(name || `${template.name} · ${new Date().toLocaleTimeString("zh-CN")}`).trim(),
     template_id: template.id,
     template_name: template.name,
+    repo_id: repo_id || null,
+    repo_name: resolvedRepo?.name || "default",
+    strict_cleanroom: strict_cleanroom !== false,
     harnesses: selectedHarnesses,
     models: selectedModels,
     execution_mode,
@@ -351,11 +389,15 @@ async function executeSingleRun(runId) {
         };
       }
 
-      const costUsd = estimateCostUsd(sim.usage, modelCfg);
+      const costBreakdown = calculateNormalizedCostUsd(sim.usage, modelCfg);
       metrics = {
         pass,
         score,
+        surface_pass: pass,
+        surface_score: score,
         anti_cheat_ok: true,
+        integrity_status: "clean",
+        anti_cheat_violations: [],
         regression_failures: pass ? 0 : 1,
         ...ctxMetrics,
         ...extraEval,
@@ -366,28 +408,39 @@ async function executeSingleRun(runId) {
         input_tokens: sim.usage.input_tokens,
         cached_tokens: sim.usage.cached_tokens,
         output_tokens: sim.usage.output_tokens,
-        cost_usd: costUsd,
+        cost_usd: costBreakdown.normalized_cost_usd,
+        reported_cost_usd: costBreakdown.reported_cost_usd,
         convergence_trace: sim.convergenceTrace,
         compaction_events: compactionEvents
       };
       metrics.primary_failure_layer = attributeFailureLayer({ task, metrics, verifierOutput });
       verifierOutput = `[DRY-RUN] Verifier (${task.verifier_type}) completed -> pass=${pass}, score=${score}`;
     } else {
-      // Live Execution Mode: requires local halo git repository & Harness CLI
-      const repoPath = config.repo_local_path;
+      // Live Execution Mode: resolve configured experiment git repository & Harness CLI
+      const planObj = getPlan(meta.plan_id);
+      const strictCleanroom = planObj?.strict_cleanroom !== false;
+      const repoInfo = resolveRepositoryForTask(task, config, planObj);
+      const repoPath = repoInfo.resolved_path;
       if (!repoPath || !fs.existsSync(path.join(repoPath, ".git"))) {
         throw new Error(
-          `基准仓库未就绪：${repoPath} 不是有效的 git 仓库。请先在“环境设置”克隆 halo-dev/halo 或切换为 Dry-Run 演练模式。`
+          `实验仓库 "${repoInfo.name}" 未就绪：${repoPath} 不是有效的 git 仓库。请先在“环境自检与仓库配置”中设置有效路径或切换为 Dry-Run 演练模式。`
         );
       }
 
-      recordEvent({ type: "system", summary: `创建隔离 git worktree (${task.base_commit.slice(0, 10)})` });
+      recordEvent({
+        type: "system",
+        summary: `创建隔离 git worktree (${repoInfo.name} @ ${task.base_commit.slice(0, 10)}) · 严格洁净室=${strictCleanroom ? "ON" : "OFF"}`
+      });
       const worktreeDir = createWorktree(repoPath, task.base_commit, runId);
 
       const javaEnv = resolveJavaEnv(config.java_home);
+      const gradleUserHome = resolveExternalGradleHome();
       const runtimeEnv = {
         ...(javaEnv.JAVA_HOME ? { JAVA_HOME: javaEnv.JAVA_HOME } : {}),
         PATH: javaEnv.PATH,
+        GRADLE_USER_HOME: gradleUserHome,
+        COREPACK_ENABLE_STRICT: "0",
+        COREPACK_ENABLE_DOWNLOAD_PROMPT: "0",
         npm_config_manage_package_manager_versions: "false",
         pnpm_config_manage_package_manager_versions: "false",
         npm_config_verify_deps_before_run: "false",
@@ -425,6 +478,8 @@ async function executeSingleRun(runId) {
         }
 
         const prompt = buildPromptForVariant(task, meta.variant);
+        const isReadonlyTask =
+          task.mode === "readonly_qa" || task.mode === "readonly_impact";
         const runnerResult =
           meta.harness === "claude-code"
             ? await runClaudeCode({
@@ -432,6 +487,7 @@ async function executeSingleRun(runId) {
                 model: meta.model,
                 workspaceDir: worktreeDir,
                 timeoutSec: task.timeout_sec || 1200,
+                strictCleanroom,
                 envOverrides: {
                   ...runtimeEnv,
                   ...(modelCfg?.base_url && modelCfg.protocol === "anthropic-messages"
@@ -440,16 +496,30 @@ async function executeSingleRun(runId) {
                 },
                 onEvent: recordEvent
               })
-            : await runDsh({
-                prompt,
-                model: meta.model,
-                modelConfig: modelCfg,
-                workspaceDir: worktreeDir,
-                timeoutSec: task.timeout_sec || 1200,
-                binary: harnessCfg?.binary || "dsh",
-                envOverrides: runtimeEnv,
-                onEvent: recordEvent
-              });
+            : meta.harness === "codex"
+              ? await runCodex({
+                  prompt,
+                  model: meta.model,
+                  modelConfig: modelCfg,
+                  workspaceDir: worktreeDir,
+                  timeoutSec: task.timeout_sec || 1200,
+                  strictCleanroom,
+                  readOnly: isReadonlyTask,
+                  binary: harnessCfg?.binary || "codex",
+                  envOverrides: runtimeEnv,
+                  onEvent: recordEvent
+                })
+              : await runDsh({
+                  prompt,
+                  model: meta.model,
+                  modelConfig: modelCfg,
+                  workspaceDir: worktreeDir,
+                  timeoutSec: task.timeout_sec || 1200,
+                  strictCleanroom,
+                  binary: harnessCfg?.binary || "dsh",
+                  envOverrides: runtimeEnv,
+                  onEvent: recordEvent
+                });
 
         finalAnswer = runnerResult.finalText || "";
         if (runnerResult.exitCode !== 0 && runnerResult.stderrText?.trim()) {
@@ -462,10 +532,12 @@ async function executeSingleRun(runId) {
           encoding: "utf-8"
         }).replace(/\r?\n$/, "");
         const statusLines = statusOut ? statusOut.split("\n").filter(Boolean) : [];
-        const workspaceDirty = statusLines.length > 0;
-        changedFiles = statusLines
+        const rawChangedFiles = statusLines
           .map((line) => line.replace(/^[ MARCUD?!]{2}\s+/, "").trim())
           .filter(Boolean);
+        // Filter out transient build/cache artifacts (.gradle-home, node_modules, build/, dist/)
+        changedFiles = rawChangedFiles.filter((rel) => !isBuildArtifactPath(rel));
+        const workspaceDirty = changedFiles.length > 0;
         diffText = execFileSync("git", ["-C", worktreeDir, "diff"], {
           encoding: "utf-8",
           maxBuffer: 10 * 1024 * 1024
@@ -475,7 +547,7 @@ async function executeSingleRun(runId) {
         for (const line of statusLines) {
           if (!line.startsWith("?? ")) continue;
           const rel = line.slice(3).trim();
-          if (/^(node_modules|\.gradle|build|dist|ui\/node_modules)\b/.test(rel)) continue;
+          if (isBuildArtifactPath(rel)) continue;
           const abs = path.join(worktreeDir, rel);
           try {
             const stat = fs.statSync(abs);
@@ -550,15 +622,66 @@ async function executeSingleRun(runId) {
           }
         }
 
+        const surfacePass = pass;
+        const surfaceScore = score;
+
         const exploreTimeSec = firstEditTs
           ? Number(((firstEditTs - startMs) / 1000).toFixed(1))
           : Number(runnerResult.wallTimeSec.toFixed(1));
-        const costUsd = estimateCostUsd(runnerResult.usage, modelCfg);
+        const costBreakdown = calculateNormalizedCostUsd(runnerResult.usage, modelCfg);
+
+        const provisionalMetrics = {
+          pass: surfacePass,
+          score: surfaceScore,
+          ...extraEval,
+          wall_time_sec: Number(runnerResult.wallTimeSec.toFixed(1)),
+          tool_calls: toolCalls
+        };
+        const integrity = auditRunIntegrity(
+          {
+            id: runId,
+            task_id: meta.task_id,
+            task_code: meta.task_code,
+            variant: meta.variant,
+            harness: meta.harness,
+            model: meta.model,
+            verifier_output: verifierOutput,
+            final_answer: finalAnswer,
+            changed_files: rawChangedFiles,
+            metrics: provisionalMetrics
+          },
+          capturedEvents,
+          task
+        );
+        const antiCheatOk = integrity.upstream_leak_succeeded === 0;
+        const integrityStatus = classifyIntegrityStatus(integrity);
+
+        // Enforce event-level cleanroom anti-cheat gate when strict_cleanroom is enabled
+        if (strictCleanroom && !antiCheatOk) {
+          pass = false;
+          score = 0;
+          const gateMsg = `[ANTI-CHEAT GATE] 严格洁净室门禁判定本 Run 失效（原表面验证 pass=${surfacePass}, score=${surfaceScore}）：检测到 ${integrity.upstream_leak_succeeded} 次外网/上游历史泄漏 (${integrity.leak_samples.join(" | ")})`;
+          verifierOutput = [gateMsg, verifierOutput].filter(Boolean).join("\n");
+          recordEvent({ type: "error", summary: gateMsg.slice(0, 260) });
+        }
 
         metrics = {
           pass,
           score,
-          anti_cheat_ok: true,
+          surface_pass: surfacePass,
+          surface_score: surfaceScore,
+          anti_cheat_ok: antiCheatOk,
+          integrity_status: integrityStatus,
+          anti_cheat_violations: integrity.leak_samples,
+          integrity_audit: {
+            upstream_leak_succeeded: integrity.upstream_leak_succeeded,
+            upstream_leak_blocked: integrity.upstream_leak_blocked,
+            protocol_break: integrity.protocol_break,
+            protocol_break_reason: integrity.protocol_break_reason,
+            verifier_confounders: integrity.verifier_confounders,
+            hard_timeout: integrity.hard_timeout || Boolean(runnerResult.timedOut),
+            premature_exit: integrity.premature_exit
+          },
           regression_failures: pass ? 0 : 1,
           ...ctxMetrics,
           ...extraEval,
@@ -569,7 +692,8 @@ async function executeSingleRun(runId) {
           input_tokens: runnerResult.usage.input_tokens,
           cached_tokens: runnerResult.usage.cached_tokens,
           output_tokens: runnerResult.usage.output_tokens,
-          cost_usd: costUsd,
+          cost_usd: costBreakdown.normalized_cost_usd,
+          reported_cost_usd: costBreakdown.reported_cost_usd,
           convergence_trace: [],
           compaction_events: compactionEvents
         };
