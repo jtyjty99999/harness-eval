@@ -13,10 +13,14 @@ const prompt = "Do not use any tools. Reply with exactly one word: PONG";
 const requestedHarnesses = process.env.SMOKE_HARNESSES
   ? new Set(process.env.SMOKE_HARNESSES.split(",").map((s) => s.trim()).filter(Boolean))
   : new Set(["claude-code", "dsh", "codex"]);
+const requestedModels = process.env.SMOKE_MODELS
+  ? new Set(process.env.SMOKE_MODELS.split(",").map((s) => s.trim()).filter(Boolean))
+  : null;
 const harnessMap = new Map((cfg.harnesses || []).map((h) => [h.id, h]));
 
 const jobs = [];
 for (const modelCfg of cfg.models) {
+  if (requestedModels && !requestedModels.has(modelCfg.id)) continue;
   if (requestedHarnesses.has("claude-code") && modelCfg.protocol === "anthropic-messages") {
     jobs.push(async () => {
       const t0 = Date.now();
@@ -96,7 +100,7 @@ for (const modelCfg of cfg.models) {
         sec: ((Date.now() - t0) / 1000).toFixed(1),
         text: res.finalText.trim().slice(0, 80),
         usage: res.usage,
-        error: errors[0] || (res.exitCode !== 0 ? res.stderrText.trim().slice(0, 220) : "")
+        error: errors.join(" | ") || (res.exitCode !== 0 ? res.stderrText.trim().slice(-400) : "")
       };
     });
   }

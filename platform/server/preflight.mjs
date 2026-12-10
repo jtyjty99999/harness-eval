@@ -181,8 +181,19 @@ export function runPlanPreflight({
           "harness",
           "CODEX_PROTOCOL_MISMATCH",
           `codex × ${modelId} 协议不匹配`,
-          `OpenAI Codex CLI 仅支持 OpenAI Responses / Chat Completions 协议，而 ${modelId} 配置为 anthropic-messages。`,
-          "请为 codex 勾选 openai-chat-completions 或 openai-responses 协议模型，或在 config.json 中为该模型提供 OpenAI 兼容端点。"
+          `OpenAI Codex CLI (0.175+) 仅支持 OpenAI Responses API (/v1/responses)，而 ${modelId} 配置为 anthropic-messages。`,
+          "请为 codex 勾选支持 openai-responses 的模型（如 gpt-5 / gpt-5.3-codex / gpt-4.1 或原生 OpenAI 登录态）。"
+        )
+      );
+    } else if (selectedHarnesses.includes("codex") && mCfg.protocol === "openai-chat-completions") {
+      checks.push(
+        makeCheck(
+          "warn",
+          "harness",
+          "CODEX_RESPONSES_API_REQUIRED",
+          `codex × ${modelId} 需确认网关支持 OpenAI Responses API`,
+          `Codex CLI 0.175+ 已移除 wire_api="chat"，强制通过 /v1/responses 调用；而 ${modelId} 配置为 openai-chat-completions，若网关未对该模型开放 openai.responses 格式将报 400。`,
+          "请先用 `SMOKE_HARNESSES=codex npm --prefix platform run smoke` 验证，或在 config.json 中为 codex 配置支持 openai-responses 的模型。"
         )
       );
     }

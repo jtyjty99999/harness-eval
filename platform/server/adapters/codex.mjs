@@ -1,4 +1,7 @@
 import { spawn } from "node:child_process";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 const DEFAULT_OPENAI_BASE = "https://api.openai.com/v1";
@@ -22,16 +25,14 @@ function tomlString(value) {
 }
 
 /**
- * Resolve Codex wire API ("responses" or "chat") from model configuration.
+ * Resolve Codex wire API from model configuration.
+ * Modern Codex CLI (0.175+) requires `wire_api = "responses"` (`"chat"` was removed upstream).
  */
 export function resolveCodexWireApi(modelConfig) {
   if (modelConfig?.wire_api === "responses" || modelConfig?.wire_api === "chat") {
     return modelConfig.wire_api;
   }
-  if (modelConfig?.protocol === "openai-responses") {
-    return "responses";
-  }
-  return "chat";
+  return "responses";
 }
 
 /**
@@ -71,9 +72,7 @@ export function buildCodexArgs({
       "-c",
       "sandbox_workspace_write.network_access=false",
       "-c",
-      'web_search="disabled"',
-      "-c",
-      "features.web_search_request=false"
+      'web_search="disabled"'
     );
   }
 
@@ -86,8 +85,7 @@ export function buildCodexArgs({
   const needsCustomProvider =
     (baseUrl && baseUrl !== DEFAULT_OPENAI_BASE) ||
     (apiKeyEnv && apiKeyEnv !== "OPENAI_API_KEY") ||
-    modelConfig?.wire_api === "chat" ||
-    modelConfig?.protocol === "openai-chat-completions";
+    Boolean(modelConfig?.wire_api);
 
   if (needsCustomProvider && modelConfig?.protocol !== "anthropic-messages") {
     const providerId = "eval_gateway";
@@ -258,6 +256,32 @@ export function parseCodexStreamLine(line, workspaceDir) {
   return events;
 }
 
+function createIsolatedCodexHome({ inheritAuth = false } = {}) {
+  const dir = path.join(os.tmpdir(), `harness-codex-home-${crypto.randomBytes(6).toString("hex")}`);
+  fs.mkdirSync(dir, { recursive: true });
+  if (inheritAuth) {
+    const srcAuth = path.join(process.env.CODEX_HOME || path.join(os.homedir(), ".codex"), "auth.json");
+    if (fs.existsSync(srcAuth)) {
+      try {
+        fs.copyFileSync(srcAuth, path.join(dir, "auth.json"));
+      } catch {
+        // ignore if auth.json is unreadable
+      }
+    }
+  }
+  return dir;
+}
+
+function isCustomGatewayConfig(modelConfig) {
+  const baseUrl = normalizeBaseUrl(modelConfig?.base_url);
+  const apiKeyEnv = String(modelConfig?.api_key_env || "OPENAI_API_KEY").trim();
+  return (
+    (Boolean(baseUrl) && baseUrl !== DEFAULT_OPENAI_BASE) ||
+    (Boolean(apiKeyEnv) && apiKeyEnv !== "OPENAI_API_KEY") ||
+    Boolean(modelConfig?.wire_api)
+  );
+}
+
 /**
  * Execute a benchmark task using OpenAI Codex CLI (`codex exec --json`).
  */
@@ -285,10 +309,22 @@ export function runCodex({
     });
     const args = isNpx ? ["-y", "@openai/codex", ...codexArgs] : codexArgs;
 
+    // Isolate CODEX_HOME per run so user desktop plugins/MCP/browser tools never contaminate cleanroom runs
+    const isolatedHome = createIsolatedCodexHome({
+      inheritAuth: !isCustomGatewayConfig(modelConfig)
+    });
+    const cleanupHome = () => {
+      try {
+        fs.rmSync(isolatedHome, { recursive: true, force: true });
+      } catch {
+        // ignore cleanup error
+      }
+    };
+
     const startedAt = Date.now();
     const child = spawn(cmd, args, {
       cwd: workspaceDir,
-      env: { ...process.env, ...envOverrides },
+      env: { ...process.env, ...envOverrides, CODEX_HOME: isolatedHome },
       stdio: ["pipe", "pipe", "pipe"]
     });
 
@@ -350,6 +386,7 @@ export function runCodex({
 
     child.on("error", (err) => {
       clearTimeout(timer);
+      cleanupHome();
       onEvent({
         type: "error",
         summary: `启动 codex 失败 (${err.message})。请先安装 @openai/codex（npm i -g @openai/codex）或在「环境自检」中配置 codex 路径。`
@@ -367,6 +404,7 @@ export function runCodex({
     child.on("close", (code) => {
       clearTimeout(timer);
       if (buffer.trim()) flushLine(buffer.trim());
+      cleanupHome();
       resolve({
         exitCode: code ?? 1,
         timedOut,

@@ -140,7 +140,7 @@ test("buildDshModelPatchYaml generates valid Cordis patch overlays for Anthropic
 
 test("buildCodexArgs enforces sandbox, strictCleanroom, and custom gateway TOML overrides", () => {
   assert.equal(resolveCodexWireApi({ protocol: "openai-responses" }), "responses");
-  assert.equal(resolveCodexWireApi({ protocol: "openai-chat-completions" }), "chat");
+  assert.equal(resolveCodexWireApi({ protocol: "openai-chat-completions" }), "responses");
   assert.equal(resolveCodexWireApi({ wire_api: "responses" }), "responses");
 
   const strictArgs = buildCodexArgs({
@@ -161,12 +161,11 @@ test("buildCodexArgs enforces sandbox, strictCleanroom, and custom gateway TOML 
   assert.ok(strictArgs.includes("read-only"));
   assert.ok(strictArgs.includes("sandbox_workspace_write.network_access=false"));
   assert.ok(strictArgs.includes('web_search="disabled"'));
-  assert.ok(strictArgs.includes("features.web_search_request=false"));
   assert.ok(strictArgs.includes('model_reasoning_effort="medium"'));
   assert.ok(strictArgs.includes('model_provider="eval_gateway"'));
   assert.ok(strictArgs.includes('model_providers.eval_gateway.base_url="https://gateway.example.com/v1"'));
   assert.ok(strictArgs.includes('model_providers.eval_gateway.env_key="CUSTOM_OPENAI_KEY"'));
-  assert.ok(strictArgs.includes('model_providers.eval_gateway.wire_api="chat"'));
+  assert.ok(strictArgs.includes('model_providers.eval_gateway.wire_api="responses"'));
   assert.equal(strictArgs[strictArgs.length - 1], "-");
 
   const defaultOpenAiArgs = buildCodexArgs({

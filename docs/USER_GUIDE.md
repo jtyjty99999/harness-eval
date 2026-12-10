@@ -129,7 +129,7 @@ cp platform/data/config.example.json platform/data/config.json
 - **`api_key_env`**：**只写环境变量名，绝不写明文密钥**。启动服务前在 Shell 中 `export ANTHROPIC_API_KEY=...` 等对应变量。
 - **`protocol`**：
   - `anthropic-messages`：兼容 `claude-code` 与 `dsh`。如网关要求 `Authorization: Bearer <token>` 而非 `x-api-key`，设置 `"auth_scheme": "bearer"`。
-  - `openai-chat-completions` / `openai-responses`：兼容 `dsh`（通过逐 Run `--patch` 映射为 Cordis `openai-completions`，不污染全局 `$DSH_HOME`）与 **`codex`**（通过逐 Run `-c model_providers.eval_gateway...` TOML 参数路由至自定义网关，不修改 `~/.codex/config.toml`；可选配置 `"wire_api": "responses" | "chat"` 与 `"reasoning_effort"`）。注意 `claude-code` 仅原生支持 Anthropic Messages，而 `codex` 不支持 `anthropic-messages`，若混配将在「发起前预检」阶段触发警告。
+  - `openai-chat-completions` / `openai-responses`：兼容 `dsh`（通过逐 Run `--patch` 映射为 Cordis `openai-completions`，不污染全局 `$DSH_HOME`）与 **`codex`**（通过逐 Run `-c model_providers.eval_gateway...` TOML 参数路由至自定义网关，不修改 `~/.codex/config.toml`；Codex CLI 0.175+ 仅支持 OpenAI Responses API，默认 `wire_api = "responses"`，可选配置 `"reasoning_effort"`）。注意 `claude-code` 仅原生支持 Anthropic Messages，而 `codex` 不支持 `anthropic-messages`，若混配将在「发起前预检」阶段触发警告。
 - **`input_price_per_1m` / `cached_price_per_1m` / `output_price_per_1m`**：强烈建议填写各模型真实美元/百万 Token 单价，平台据此做跨 Harness 的**统一 Token 归一化成本核算**。
 - **`java_home`**：如系统默认 JDK 非 JDK 21，可在 Web 端「环境自检」弹窗或此处显式指定 JDK 21 目录（例如 macOS 的 `/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home`）。
 
@@ -236,7 +236,7 @@ git clone https://github.com/halo-dev/halo.git repos/halo
 - **工具层主动禁用外网**：
   - `claude-code`：`--disallowedTools WebFetch,WebSearch`
   - `dsh`：Cordis `--patch` 禁用 `tool-web`、`web-fetch-http`、`web-search-deepseek`
-  - `codex`：按题型启用 `--sandbox read-only`（只读问答/影响面）或 `--sandbox workspace-write`（编码题），并注入 `sandbox_workspace_write.network_access=false`、`web_search="disabled"`、`features.web_search_request=false`
+  - `codex`：按题型启用 `--sandbox read-only`（只读问答/影响面）或 `--sandbox workspace-write`（编码题），并注入 `sandbox_workspace_write.network_access=false` 与 `web_search="disabled"`，同时为每次运行隔离独立的临时 `CODEX_HOME`（避免本机桌面插件/MCP 污染）
 - **事件层反作弊硬门禁（L6 Gate）**：Run 结束后扫描全量遥测事件。一旦发现成功执行的上游拉取或外网查答案行为（`git fetch` / `git pull` / `git fsck` / `gh pr` / `curl github.com` / `WebFetch` 等），严格洁净室模式立即判该 Run 为 `anti_cheat_ok: false`、`pass: false`、`score: 0`、`primary_failure_layer: "L6"`，并把未门禁前的原始结果保留在 `surface_pass` / `surface_score`。
 - **统一 Token 归一化成本（`pricing.mjs`）**：
   - 区分 **Anthropic 语义**（`input_tokens` 不含缓存读，需与 `cached_tokens` 分开计费且总输入 = `input + cached`）与 **OpenAI 语义**（`prompt_tokens` 已包含 `cached_tokens`，未命中输入 = `input - cached`），彻底消除缓存命中率 > 100% 和跨框架费用偏差 20×–30× 的统计失真。
